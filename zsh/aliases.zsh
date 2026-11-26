@@ -27,10 +27,63 @@ fi
 
 # eza shortcuts (classic ls/ll/la/tr* aliases remain untouched)
 alias e='eza --icons=auto --group-directories-first'
-alias elt='e -la --total-size' # long listing with real directory sizes
-alias es='e -la --sort=size --reverse' # largest entries first
-alias em='e -la --sort=modified --reverse' # most recently modified first
-alias etg='e --tree --level=2 --git-ignore' # shallow tree, skip .gitignore'd paths
+
+alias e1='e -1'                        # one per line
+
+alias ea='e -a'                        # hidden files
+alias eaa='e -aa'                      # hidden files + . and ..
+alias eag='e -a --git'
+alias eaag='e -aa --git'
+
+alias ec='e --code'                    # VS Code hyperlinks (eza 0.23.5+)
+
+alias edr='e -D'                       # directories only
+alias efl='e -f'                       # files only
+
+alias eg='e --git'                     # git status column
+alias egr='e --git-repos'              # git repo roots/status
+alias egsn='e --git-repos-no-status'   # git repo roots, faster
+
+alias el='e -l'                        # long
+alias ela='e -la'                      # long + hidden
+alias elaa='e -laa'                    # long + hidden + . and ..
+alias elg='e -l --git'
+alias elag='e -la --git'
+alias elaag='e -laa --git'
+alias elam='e -la --sort=modified'             # modified, oldest first
+alias elamr='e -la --sort=modified --reverse'  # modified, newest first
+alias elas='e -la --sort=size'                 # size, smallest first
+alias elasr='e -la --sort=size --reverse'      # size, largest first
+alias elats='e -la --total-size'               # real directory sizes (can be slow)
+
+# time styles
+alias eld='e -l --time-style=default'
+alias elad='e -la --time-style=default'
+alias eli='e -l --time-style=iso'
+alias elai='e -la --time-style=iso'
+alias ell='e -l --time-style=long-iso'
+alias elal='e -la --time-style=long-iso'
+alias elr='e -l --time-style=relative'
+alias elar='e -la --time-style=relative'
+alias elagr='e -la --git --time-style=relative'
+alias elaagr='e -laa --git --time-style=relative'
+
+alias elv='e -L'                       # depth limit; pass number, e.g. elv 2
+
+alias er='e -R'                        # recurse (flat)
+alias era='e -R -a'
+alias erl='e -R -l'
+alias erla='e -R -la'
+alias erlg='e -R -l --git'
+alias erlag='e -R -la --git'
+
+alias et='e -T'                        # tree
+alias eta='e -T -a'
+alias etl='e -T -l'
+alias etla='e -T -la'
+alias etlg='e -T -l --git'
+alias etlag='e -T -la --git'
+alias etgi='e -T -L 2 --git-ignore'    # shallow tree, skip .gitignore'd paths
 
 alias trd='tree -d' # list directory in tree view
 alias tra='tree -a' # list all file in tree view

@@ -2,9 +2,10 @@
 # Per-user tool directories
 #
 # Tools installed by their own upstream installers (uv, Bun, Deno, pnpm,
-# Flutter, OpenCode, Antigravity) live outside the system PATH. Add them here so
-# a new zsh session — including one started with `exec zsh` right after
-# installation — can find them without restarting Termux or proot-distro.
+# Flutter, OpenCode, Antigravity, leaf, glow) live outside the system PATH.
+# Add them here so a new zsh session — including one started with `exec zsh`
+# right after installation — can find them without restarting Termux or
+# proot-distro.
 # =============================================================================
 
 typeset -U path 2>/dev/null || true

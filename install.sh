@@ -102,6 +102,7 @@ fi
 #   ./install.sh --proot [DISTRO]   # Option 4 (ubuntu or debian)
 #   ./install.sh --ext              # Option 5 (interactive picker)
 #   ./install.sh --ext python,node  # Option 5 (non-interactive)
+#   ./install.sh --ext leaf,glow    # Markdown previewers
 #   ./install.sh --uninstall        # Option 6 (interactive picker)
 #   ./install.sh --all              # Options 1 + 2 + 3
 #   ./install.sh --everything       # Options 1 + 2 + 3 + 5
@@ -1670,25 +1671,25 @@ ext_catalog() {
 
     case "$ENV_NAME" in
         linux)
-            EXT_IDS=(python uv ruby node bun pnpm deno php go rust java build bat eza httpie zoxide git-delta rg fd fzf jq tmux direnv gitlfs sqlite gh ffmpeg imagemagick)
-            EXT_NAMES=("Python" "uv (Python pkg mgr)" "Ruby" "Node.js" "Bun (JS runtime)" "pnpm (JS pkg mgr)" "Deno (JS/TS runtime)" "PHP" "Go" "Rust" "Java (JDK)" "Build tools" "bat (cat with syntax)" "eza (ls replacement)" "HTTPie (HTTP client)" "zoxide (smarter cd)" "git-delta (better diffs)" "ripgrep" "fd" "fzf" "jq" "tmux" "direnv" "Git LFS" "SQLite" "GitHub CLI" "FFmpeg" "ImageMagick")
-            EXT_DESCS=("Python 3 + pip + venv" "Fast Python package/dependency manager" "Ruby runtime" "Node.js + npm" "Fast JS runtime/bundler/package manager" "Fast disk-efficient package manager" "Secure JS/TS runtime" "PHP runtime" "Go toolchain" "rustc + cargo" "Default JDK" "gcc, make, headers" "Syntax-highlighted cat" "Modern ls with icons/git (Nerd Font option)" "User-friendly curl/wget alternative" "Learns and jumps to frequent dirs" "Syntax-highlighted git diffs" "Fast recursive grep" "Fast file finder" "Fuzzy finder" "JSON processor" "Terminal multiplexer" "Per-directory environment" "Large file support" "SQLite database" "GitHub CLI" "Audio/video conversion" "Image conversion")
-            EXT_PKGS=("python3 python3-pip python3-venv" "" "ruby" "nodejs npm" "" "" "" "php" "golang" "rustc cargo" "default-jdk" "build-essential" "bat" "eza" "httpie" "zoxide" "git-delta" "ripgrep" "fd-find" "fzf" "jq" "tmux" "direnv" "git-lfs" "sqlite3" "gh" "ffmpeg" "imagemagick")
-            EXT_GROUPS=("Runtimes" "Runtimes" "Runtimes" "JS Tooling" "JS Tooling" "JS Tooling" "JS Tooling" "Runtimes" "Runtimes" "Runtimes" "Runtimes" "Compilers & build" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "Multimedia" "Multimedia")
+            EXT_IDS=(python uv ruby node bun pnpm deno php go rust java build bat eza httpie zoxide git-delta rg fd fzf jq tmux direnv gitlfs sqlite gh ffmpeg imagemagick leaf glow)
+            EXT_NAMES=("Python" "uv (Python pkg mgr)" "Ruby" "Node.js" "Bun (JS runtime)" "pnpm (JS pkg mgr)" "Deno (JS/TS runtime)" "PHP" "Go" "Rust" "Java (JDK)" "Build tools" "bat (cat with syntax)" "eza (ls replacement)" "HTTPie (HTTP client)" "zoxide (smarter cd)" "git-delta (better diffs)" "ripgrep" "fd" "fzf" "jq" "tmux" "direnv" "Git LFS" "SQLite" "GitHub CLI" "FFmpeg" "ImageMagick" "leaf (Markdown viewer)" "glow (Markdown renderer)")
+            EXT_DESCS=("Python 3 + pip + venv" "Fast Python package/dependency manager" "Ruby runtime" "Node.js + npm" "Fast JS runtime/bundler/package manager" "Fast disk-efficient package manager" "Secure JS/TS runtime" "PHP runtime" "Go toolchain" "rustc + cargo" "Default JDK" "gcc, make, headers" "Syntax-highlighted cat" "Modern ls with icons/git (Nerd Font option)" "User-friendly curl/wget alternative" "Learns and jumps to frequent dirs" "Syntax-highlighted git diffs" "Fast recursive grep" "Fast file finder" "Fuzzy finder" "JSON processor" "Terminal multiplexer" "Per-directory environment" "Large file support" "SQLite database" "GitHub CLI" "Audio/video conversion" "Image conversion" "Interactive terminal Markdown previewer" "Render Markdown on the command line")
+            EXT_PKGS=("python3 python3-pip python3-venv" "" "ruby" "nodejs npm" "" "" "" "php" "golang" "rustc cargo" "default-jdk" "build-essential" "bat" "eza" "httpie" "zoxide" "git-delta" "ripgrep" "fd-find" "fzf" "jq" "tmux" "direnv" "git-lfs" "sqlite3" "gh" "ffmpeg" "imagemagick" "" "")
+            EXT_GROUPS=("Runtimes" "Runtimes" "Runtimes" "JS Tooling" "JS Tooling" "JS Tooling" "JS Tooling" "Runtimes" "Runtimes" "Runtimes" "Runtimes" "Compilers & build" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "Multimedia" "Multimedia" "Markdown" "Markdown")
             ;;
         termux)
-            EXT_IDS=(python uv ruby node bun pnpm deno php go rust java build bat eza httpie zoxide git-delta rg fd fzf jq tmux direnv gitlfs sqlite gh ffmpeg imagemagick)
-            EXT_NAMES=("Python" "uv (Python pkg mgr)" "Ruby" "Node.js" "Bun (JS runtime)" "pnpm (JS pkg mgr)" "Deno (JS/TS runtime)" "PHP" "Go" "Rust" "Java (JDK)" "Build tools" "bat (cat with syntax)" "eza (ls replacement)" "HTTPie (HTTP client)" "zoxide (smarter cd)" "git-delta (better diffs)" "ripgrep" "fd" "fzf" "jq" "tmux" "direnv" "Git LFS" "SQLite" "GitHub CLI" "FFmpeg" "ImageMagick")
-            EXT_DESCS=("Python + pip" "Fast Python package/dependency manager" "Ruby runtime" "Node.js + npm" "Fast JS runtime/bundler/package manager" "Fast disk-efficient package manager" "Secure JS/TS runtime" "PHP runtime" "Go toolchain" "Rust toolchain" "OpenJDK 17" "clang + make" "Syntax-highlighted cat" "Modern ls with icons/git (Nerd Font option)" "User-friendly curl/wget alternative" "Learns and jumps to frequent dirs" "Syntax-highlighted git diffs" "Fast recursive grep" "Fast file finder" "Fuzzy finder" "JSON processor" "Terminal multiplexer" "Per-directory environment" "Large file support" "SQLite database" "GitHub CLI" "Audio/video conversion" "Image conversion")
-            EXT_PKGS=("python" "" "ruby" "nodejs" "" "" "" "php" "golang" "rust" "openjdk-17" "clang make" "bat" "eza" "httpie" "zoxide" "git-delta" "ripgrep" "fd" "fzf" "jq" "tmux" "direnv" "git-lfs" "sqlite" "gh" "ffmpeg" "imagemagick")
-            EXT_GROUPS=("Runtimes" "Runtimes" "Runtimes" "JS Tooling" "JS Tooling" "JS Tooling" "JS Tooling" "Runtimes" "Runtimes" "Runtimes" "Runtimes" "Compilers & build" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "Multimedia" "Multimedia")
+            EXT_IDS=(python uv ruby node bun pnpm deno php go rust java build bat eza httpie zoxide git-delta rg fd fzf jq tmux direnv gitlfs sqlite gh ffmpeg imagemagick leaf glow)
+            EXT_NAMES=("Python" "uv (Python pkg mgr)" "Ruby" "Node.js" "Bun (JS runtime)" "pnpm (JS pkg mgr)" "Deno (JS/TS runtime)" "PHP" "Go" "Rust" "Java (JDK)" "Build tools" "bat (cat with syntax)" "eza (ls replacement)" "HTTPie (HTTP client)" "zoxide (smarter cd)" "git-delta (better diffs)" "ripgrep" "fd" "fzf" "jq" "tmux" "direnv" "Git LFS" "SQLite" "GitHub CLI" "FFmpeg" "ImageMagick" "leaf (Markdown viewer)" "glow (Markdown renderer)")
+            EXT_DESCS=("Python + pip" "Fast Python package/dependency manager" "Ruby runtime" "Node.js + npm" "Fast JS runtime/bundler/package manager" "Fast disk-efficient package manager" "Secure JS/TS runtime" "PHP runtime" "Go toolchain" "Rust toolchain" "OpenJDK 17" "clang + make" "Syntax-highlighted cat" "Modern ls with icons/git (Nerd Font option)" "User-friendly curl/wget alternative" "Learns and jumps to frequent dirs" "Syntax-highlighted git diffs" "Fast recursive grep" "Fast file finder" "Fuzzy finder" "JSON processor" "Terminal multiplexer" "Per-directory environment" "Large file support" "SQLite database" "GitHub CLI" "Audio/video conversion" "Image conversion" "Interactive terminal Markdown previewer" "Render Markdown on the command line")
+            EXT_PKGS=("python" "" "ruby" "nodejs" "" "" "" "php" "golang" "rust" "openjdk-17" "clang make" "bat" "eza" "httpie" "zoxide" "git-delta" "ripgrep" "fd" "fzf" "jq" "tmux" "direnv" "git-lfs" "sqlite" "gh" "ffmpeg" "imagemagick" "" "glow")
+            EXT_GROUPS=("Runtimes" "Runtimes" "Runtimes" "JS Tooling" "JS Tooling" "JS Tooling" "JS Tooling" "Runtimes" "Runtimes" "Runtimes" "Runtimes" "Compilers & build" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "Multimedia" "Multimedia" "Markdown" "Markdown")
             ;;
         mac)
-            EXT_IDS=(python uv ruby node bun pnpm deno php go rust java build bat eza httpie zoxide git-delta rg fd fzf jq tmux direnv gitlfs sqlite gh ffmpeg imagemagick)
-            EXT_NAMES=("Python" "uv (Python pkg mgr)" "Ruby" "Node.js" "Bun (JS runtime)" "pnpm (JS pkg mgr)" "Deno (JS/TS runtime)" "PHP" "Go" "Rust" "Java (JDK)" "Build tools" "bat (cat with syntax)" "eza (ls replacement)" "HTTPie (HTTP client)" "zoxide (smarter cd)" "git-delta (better diffs)" "ripgrep" "fd" "fzf" "jq" "tmux" "direnv" "Git LFS" "SQLite" "GitHub CLI" "FFmpeg" "ImageMagick")
-            EXT_DESCS=("Python + pip" "Fast Python package/dependency manager" "Ruby runtime" "Node.js + npm" "Fast JS runtime/bundler/package manager" "Fast disk-efficient package manager" "Secure JS/TS runtime" "PHP runtime" "Go toolchain" "Rust toolchain" "OpenJDK" "make" "Syntax-highlighted cat" "Modern ls with icons/git (Nerd Font option)" "User-friendly curl/wget alternative" "Learns and jumps to frequent dirs" "Syntax-highlighted git diffs" "Fast recursive grep" "Fast file finder" "Fuzzy finder" "JSON processor" "Terminal multiplexer" "Per-directory environment" "Large file support" "SQLite database" "GitHub CLI" "Audio/video conversion" "Image conversion")
-            EXT_PKGS=("python" "" "ruby" "node" "" "" "" "php" "go" "rust" "openjdk" "make" "bat" "eza" "httpie" "zoxide" "git-delta" "ripgrep" "fd" "fzf" "jq" "tmux" "direnv" "git-lfs" "sqlite" "gh" "ffmpeg" "imagemagick")
-            EXT_GROUPS=("Runtimes" "Runtimes" "Runtimes" "JS Tooling" "JS Tooling" "JS Tooling" "JS Tooling" "Runtimes" "Runtimes" "Runtimes" "Runtimes" "Compilers & build" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "Multimedia" "Multimedia")
+            EXT_IDS=(python uv ruby node bun pnpm deno php go rust java build bat eza httpie zoxide git-delta rg fd fzf jq tmux direnv gitlfs sqlite gh ffmpeg imagemagick leaf glow)
+            EXT_NAMES=("Python" "uv (Python pkg mgr)" "Ruby" "Node.js" "Bun (JS runtime)" "pnpm (JS pkg mgr)" "Deno (JS/TS runtime)" "PHP" "Go" "Rust" "Java (JDK)" "Build tools" "bat (cat with syntax)" "eza (ls replacement)" "HTTPie (HTTP client)" "zoxide (smarter cd)" "git-delta (better diffs)" "ripgrep" "fd" "fzf" "jq" "tmux" "direnv" "Git LFS" "SQLite" "GitHub CLI" "FFmpeg" "ImageMagick" "leaf (Markdown viewer)" "glow (Markdown renderer)")
+            EXT_DESCS=("Python + pip" "Fast Python package/dependency manager" "Ruby runtime" "Node.js + npm" "Fast JS runtime/bundler/package manager" "Fast disk-efficient package manager" "Secure JS/TS runtime" "PHP runtime" "Go toolchain" "Rust toolchain" "OpenJDK" "make" "Syntax-highlighted cat" "Modern ls with icons/git (Nerd Font option)" "User-friendly curl/wget alternative" "Learns and jumps to frequent dirs" "Syntax-highlighted git diffs" "Fast recursive grep" "Fast file finder" "Fuzzy finder" "JSON processor" "Terminal multiplexer" "Per-directory environment" "Large file support" "SQLite database" "GitHub CLI" "Audio/video conversion" "Image conversion" "Interactive terminal Markdown previewer" "Render Markdown on the command line")
+            EXT_PKGS=("python" "" "ruby" "node" "" "" "" "php" "go" "rust" "openjdk" "make" "bat" "eza" "httpie" "zoxide" "git-delta" "ripgrep" "fd" "fzf" "jq" "tmux" "direnv" "git-lfs" "sqlite" "gh" "ffmpeg" "imagemagick" "" "")
+            EXT_GROUPS=("Runtimes" "Runtimes" "Runtimes" "JS Tooling" "JS Tooling" "JS Tooling" "JS Tooling" "Runtimes" "Runtimes" "Runtimes" "Runtimes" "Compilers & build" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "Multimedia" "Multimedia" "Markdown" "Markdown")
     esac
 
     ext_catalog_flutter
@@ -1725,6 +1726,147 @@ ext_catalog_ai_tools() {
         EXT_PKGS+=("")
         EXT_GROUPS+=("AI coding tools")
     fi
+}
+
+# Markdown previewers are installed from upstream binaries, not OS packages:
+# leaf ships an official installer, glow ships checksummed release archives.
+# Termux uses its pkg for glow because upstream publishes no Android build.
+ext_latest_release_tag() {
+    local repo="$1" location=""
+    if command -v curl >/dev/null 2>&1; then
+        location="$(curl -fsSIL "https://github.com/$repo/releases/latest" 2>/dev/null \
+            | sed -n 's|.*/releases/tag/\([^[:space:]]*\).*|\1|p' | tail -n 1)"
+    elif command -v wget >/dev/null 2>&1; then
+        location="$(wget -S --max-redirect=0 -O /dev/null "https://github.com/$repo/releases/latest" 2>&1 \
+            | sed -n 's|.*/releases/tag/\([^[:space:]]*\).*|\1|p' | tail -n 1)"
+    fi
+    [[ -n "$location" ]] || return 1
+    printf '%s\n' "$location"
+}
+
+ext_glow_asset() {
+    local version="${1#v}" os arch
+    case "$(uname -s)" in
+        Darwin) os="Darwin" ;;
+        Linux)  os="Linux" ;;
+        *)      return 1 ;;
+    esac
+    case "$(uname -m)" in
+        x86_64|amd64)  arch="x86_64" ;;
+        arm64|aarch64) arch="arm64" ;;
+        armv7l|armv6l) arch="arm" ;;
+        i386|i686)     arch="i386" ;;
+        *)             return 1 ;;
+    esac
+    printf 'glow_%s_%s_%s.tar.gz\n' "$version" "$os" "$arch"
+}
+
+install_leaf_ext() {
+    header "Installing leaf (Markdown viewer)"
+
+    if native_cmd_exists leaf; then
+        info "leaf — $(green "already installed") ($(leaf --version 2>/dev/null || echo "installed"))"
+        return 0
+    fi
+
+    info "Installing via the official leaf installer..."
+    if ! http_get_pipe https://raw.githubusercontent.com/RivoLink/leaf/main/scripts/install.sh sh; then
+        err "leaf installation failed."
+        return 1
+    fi
+
+    export PATH="$HOME/.local/bin:$PATH"
+    if native_cmd_exists leaf; then
+        info "leaf installed: $(leaf --version 2>/dev/null || echo "leaf")"
+        return 0
+    fi
+    warn "leaf was installed but is not on PATH yet."
+    warn "Run $(bold "exec zsh") (or restart your shell) to pick up ~/.local/bin."
+}
+
+install_glow_ext() {
+    header "Installing glow (Markdown renderer)"
+
+    if native_cmd_exists glow; then
+        info "glow — $(green "already installed") ($(glow --version 2>/dev/null | head -n1 || echo "installed"))"
+        return 0
+    fi
+
+    if [[ "$ENV_NAME" == "termux" ]]; then
+        info "Installing via pkg..."
+        pkg_ensure glow
+        if native_cmd_exists glow; then
+            info "glow installed: $(glow --version 2>/dev/null | head -n1 || echo "glow")"
+            return 0
+        fi
+        err "glow installation failed."
+        return 1
+    fi
+
+    local tag asset base_url tmp_dir tmp_file tmp_sums expected actual glow_bin
+    tag="$(ext_latest_release_tag charmbracelet/glow)" || {
+        err "Could not resolve the latest glow release."
+        return 1
+    }
+    asset="$(ext_glow_asset "$tag")" || {
+        err "No glow release asset for $(uname -s) $(uname -m)."
+        return 1
+    }
+    base_url="https://github.com/charmbracelet/glow/releases/download/$tag"
+
+    tmp_dir="$(mktemp -d 2>/dev/null || mktemp -d -t shell-setup-glow)"
+    tmp_file="$tmp_dir/$asset"
+    tmp_sums="$tmp_dir/checksums.txt"
+
+    info "Downloading glow $tag from GitHub..."
+    if ! http_download "$base_url/$asset" "$tmp_file" \
+        || ! http_download "$base_url/checksums.txt" "$tmp_sums"; then
+        rm -rf "$tmp_dir"
+        err "Could not download glow."
+        return 1
+    fi
+
+    expected="$(awk -v asset="$asset" '$2 == asset { print $1; exit }' "$tmp_sums")"
+    if [[ -z "$expected" ]]; then
+        rm -rf "$tmp_dir"
+        err "glow asset $asset is missing from checksums.txt."
+        return 1
+    fi
+
+    if native_cmd_exists sha256sum; then
+        actual="$(sha256sum "$tmp_file" | awk '{print $1}')"
+    elif native_cmd_exists shasum; then
+        actual="$(shasum -a 256 "$tmp_file" | awk '{print $1}')"
+    else
+        rm -rf "$tmp_dir"
+        err "sha256sum or shasum is required to verify the glow download."
+        return 1
+    fi
+    if [[ "$actual" != "$expected" ]]; then
+        rm -rf "$tmp_dir"
+        err "Checksum mismatch for $asset; glow was not installed."
+        return 1
+    fi
+
+    if ! tar -xzf "$tmp_file" -C "$tmp_dir"; then
+        rm -rf "$tmp_dir"
+        err "Could not extract glow."
+        return 1
+    fi
+    glow_bin="$(find "$tmp_dir" -type f -name glow -perm -0100 -print -quit)"
+    if [[ -z "$glow_bin" ]]; then
+        rm -rf "$tmp_dir"
+        err "The glow archive contains no executable."
+        return 1
+    fi
+
+    mkdir -p "$HOME/.local/bin"
+    cp "$glow_bin" "$HOME/.local/bin/glow"
+    chmod 755 "$HOME/.local/bin/glow"
+    rm -rf "$tmp_dir"
+
+    export PATH="$HOME/.local/bin:$PATH"
+    info "glow installed: $(glow --version 2>/dev/null | head -n1 || echo "glow")"
 }
 
 install_uv_ext() {
@@ -1922,6 +2064,20 @@ uninstall_opencode_ext() {
     rm -f "$HOME/.local/bin/opencode"
 }
 
+uninstall_leaf_ext() {
+    info "Removing leaf..."
+    rm -f "$HOME/.local/bin/leaf"
+}
+
+uninstall_glow_ext() {
+    info "Removing glow..."
+    if [[ "$ENV_NAME" == "termux" ]]; then
+        pkg_uninstall glow
+    else
+        rm -f "$HOME/.local/bin/glow"
+    fi
+}
+
 # Return the custom uninstaller function for an extension, or nothing.
 ext_uninstaller_fn() {
     case "$1" in
@@ -1932,6 +2088,8 @@ ext_uninstaller_fn() {
         pnpm)        echo "uninstall_pnpm_ext" ;;
         deno)        echo "uninstall_deno_ext" ;;
         flutter)     echo "uninstall_flutter_ext" ;;
+        leaf)        echo "uninstall_leaf_ext" ;;
+        glow)        echo "uninstall_glow_ext" ;;
         *)           echo "" ;;
     esac
 }
@@ -1946,6 +2104,8 @@ ext_installer_fn() {
         pnpm)        echo "install_pnpm_ext" ;;
         deno)        echo "install_deno_ext" ;;
         flutter)     echo "install_flutter_ext" ;;
+        leaf)        echo "install_leaf_ext" ;;
+        glow)        echo "install_glow_ext" ;;
         *)           echo "" ;;
     esac
 }
@@ -1960,6 +2120,8 @@ ext_command() {
         pnpm)        echo "pnpm" ;;
         deno)        echo "deno" ;;
         flutter)     echo "flutter" ;;
+        leaf)        echo "leaf" ;;
+        glow)        echo "glow" ;;
         *)           echo "" ;;
     esac
 }
@@ -2339,6 +2501,17 @@ configure_extension_post() {
             ;;
         flutter)
             export PATH="$HOME/flutter/bin:$PATH"
+            ;;
+        leaf)
+            export PATH="$HOME/.local/bin:$PATH"
+            if native_cmd_exists leaf; then
+                info "leaf installed. Try $(bold "leaf README.md") for an interactive preview."
+            fi
+            ;;
+        glow)
+            if native_cmd_exists glow; then
+                info "glow installed. Try $(bold "glow README.md") to render Markdown."
+            fi
             ;;
         *)
             ;;
@@ -3081,6 +3254,7 @@ Modules:
   --ext [LIST]    Option 5 — multi-select picker, or comma-separated ids
                   (e.g. --ext python,node,antigravity)
                   Mobile: flutter (Linux/macOS)
+                  Markdown: leaf, glow
                   AI tools: antigravity (agy), opencode (proot-distro only)
   --uninstall     Option 6 — pick installed extensions to remove
   --all           Options 1 + 2 + 3

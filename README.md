@@ -13,8 +13,8 @@ A modular, cross-platform Zsh and development environment configuration for **Te
 - **Git accounts without leaking data**: `customizeGit.sh` writes accounts and generated wrappers only under `$HOME`. The repository ships no usernames, emails, or private wrappers.
 - **SSH key audit**: existing keys in `~/.ssh` are inspected and can be mapped to a Git account or to commit signing without regenerating them. New `ed25519` keys, `allowed_signers`, and host aliases are handled by `ssh-setup`.
 - **Termux SSH backup**: `Termux/ssh-backup.sh` backs up `~/.ssh` from Termux native and every proot-distro container as a single passphrase-encrypted GPG archive (`Termux-SSH-Backup.tar.gpg`) in Android shared storage, with a matching restore flow, local safety copies, and automatic cleanup after a successful restore. No key file is used.
-- **Selectable extensions**: a multi-select picker (Space to toggle, Enter to install) for individual languages (Python, Node.js, PHP, Go, Rust, Java), CLI tooling (ripgrep, fd, fzf, jq, tmux, gh, …; installing **eza** offers a Nerd Font for its icons), the Flutter SDK on Linux/macOS, and AI coding tools (Antigravity, plus OpenCode inside proot-distro) instead of everything at once.
-- **Extension uninstall**: Option 6 lists only tools that are currently installed and removes the selected ones — OS packages through `apt`/`brew`/`pkg`, and upstream-installed tools (uv, Bun, pnpm, Deno, Flutter, OpenCode, Antigravity) from their `$HOME` directories.
+- **Selectable extensions**: a multi-select picker (Space to toggle, Enter to install) for individual languages (Python, Node.js, PHP, Go, Rust, Java), CLI tooling (ripgrep, fd, fzf, jq, tmux, gh, …; installing **eza** offers a Nerd Font for its icons), Markdown previewers (**leaf**, **glow**), the Flutter SDK on Linux/macOS, and AI coding tools (Antigravity, plus OpenCode inside proot-distro) instead of everything at once.
+- **Extension uninstall**: Option 6 lists only tools that are currently installed and removes the selected ones — OS packages through `apt`/`brew`/`pkg`, and upstream-installed tools (uv, Bun, pnpm, Deno, Flutter, OpenCode, Antigravity, leaf, glow) from their `$HOME` directories.
 - **System Cleanup & Storage Inspection**: Tailored storage usage inspection aliases (`hdu`, `pdu`, `sdu`, etc.) and cache cleanup scripts for macOS (`Mac/clean-up.sh`, `Mac/chrclean.sh`) and Termux (`Termux/clean-up.sh`).
 
 ---
@@ -257,6 +257,7 @@ the alias was ignored.
 ./install.sh --ext antigravity  # Antigravity CLI (agy)
 ./install.sh --ext opencode     # OpenCode (proot-distro only)
 ./install.sh --ext flutter      # Flutter SDK (Linux/macOS)
+./install.sh --ext leaf,glow    # Markdown previewers
 ./install.sh --uninstall        # Option 6 (interactive uninstall picker)
 ./install.sh --all              # Options 1 + 2 + 3
 ./install.sh --everything       # Options 1 + 2 + 3 + 5
@@ -338,6 +339,22 @@ proot-distro container instead (the picker offers Flutter there):
 ./install.sh --ext flutter
 ```
 
+### Markdown previewers
+
+The picker includes a **Markdown** group with two terminal viewers:
+
+| Tool | Availability | Installer |
+|---|---|---|
+| **leaf** (`leaf README.md`) | Termux, Linux (including proot-distro), macOS | Official [RivoLink/leaf](https://github.com/RivoLink/leaf) installer → `~/.local/bin/leaf` |
+| **glow** (`glow README.md`) | Termux, Linux (including proot-distro), macOS | Termux uses `pkg install glow`; Linux/macOS download the checksum-verified [Charm release archive](https://github.com/charmbracelet/glow/releases) → `~/.local/bin/glow` |
+
+Both are in `~/.local/bin`, which is added to `~/.zsh/paths.zsh`, so `exec zsh`
+(or a new shell) finds them immediately:
+
+```bash
+./install.sh --ext leaf,glow
+```
+
 ### Uninstalling extensions
 
 Option 6 (`--uninstall`) opens the picker with only currently installed
@@ -355,6 +372,8 @@ scripts are removed from their `$HOME` directories:
 | Flutter | `~/flutter` |
 | OpenCode | `~/.opencode`, `~/.local/bin/opencode` |
 | Antigravity CLI | `~/.local/bin/agy`, `~/.antigravity*` |
+| leaf | `~/.local/bin/leaf` |
+| glow | `~/.local/bin/glow` (Termux: package via `pkg uninstall glow`) |
 
 User configuration and caches are intentionally not purged, and package
 managers may leave orphaned dependencies behind.

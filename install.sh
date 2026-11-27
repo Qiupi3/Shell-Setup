@@ -109,8 +109,8 @@ fi
 #   ./install.sh --yes              # auto-accept "patch existing file" prompts
 #
 # Existing files under $HOME are never overwritten silently: when a destination
-# differs from this checkout, the installer lists it and asks before patching,
-# keeping a <file>.bak.<timestamp> backup. --yes auto-accepts those prompts.
+# differs from this checkout, the installer shows a diff preview, then asks
+# before patching, keeping a <file>.bak.<timestamp> backup. --yes auto-accepts.
 #
 # Legacy flags (still supported):
 #   --modules        Copy shell configs only (no package install, no chsh)
@@ -608,10 +608,97 @@ backup_existing_file() {
     printf '%s\n' "$bak"
 }
 
+# Render a prepared unified diff. delta is used only on a terminal; otherwise
+# the plain diff is printed so redirected logs stay free of ANSI escapes.
+_render_diff_file() {
+    local file="$1"
+    if [[ -t 1 ]] && native_cmd_exists delta; then
+        if delta --no-gitconfig --version >/dev/null 2>&1; then
+            delta --paging=never --line-numbers --no-gitconfig <"$file" || cat "$file"
+        else
+            delta --paging=never --line-numbers <"$file" || cat "$file"
+        fi
+    else
+        cat "$file"
+    fi
+}
+
+# Print a unified diff between the installed file and the setup version.
+# Usage: show_diff_preview <current> <setup> [label] [max_lines]
+show_diff_preview() {
+    local current="$1" setup="$2" label="${3:-}" max="${4:-80}"
+    local tmp lines
+
+    # ~/.ssh/config often contains personal host details; keep it out of logs.
+    case "$current" in
+        .ssh|.ssh/*|*/.ssh|*/.ssh/*) return 0 ;;
+    esac
+
+    [[ -n "$label" ]] || label="$(basename "$current")"
+    tmp="$(mktemp "${TMPDIR:-/tmp}/shell-setup-diff.XXXXXX")" || return 0
+
+    # diff exits 1 when files differ; that is expected here.
+    diff -u -L "current/$label" -L "setup/$label" \
+        "$current" "$setup" >"$tmp" 2>/dev/null || true
+
+    lines=$(wc -l <"$tmp" | tr -d '[:space:]')
+    if (( lines == 0 )); then
+        rm -f "$tmp"
+        return 0
+    fi
+
+    if (( lines > max )); then
+        sed -n "1,${max}p" "$tmp" >"$tmp.preview"
+        _render_diff_file "$tmp.preview"
+        printf '  %s\n' "$(dim "… diff truncated ($lines lines total)")"
+        rm -f "$tmp" "$tmp.preview"
+    else
+        _render_diff_file "$tmp"
+        rm -f "$tmp"
+    fi
+}
+
+# Print a combined diff for several changed files.
+# Usage: show_diff_bulk <src_dir> <dst_dir> rel...
+show_diff_bulk() {
+    local src_dir="$1" dst_dir="$2"
+    shift 2
+
+    local tmp rel lines max=200
+    case "$dst_dir" in
+        .ssh|.ssh/|*/.ssh|*/.ssh/) return 0 ;;
+    esac
+
+    tmp="$(mktemp "${TMPDIR:-/tmp}/shell-setup-diff.XXXXXX")" || return 0
+    for rel in "$@"; do
+        case "$rel" in
+            .ssh/*|*/.ssh/*) continue ;;
+        esac
+        diff -u -L "current/$rel" -L "setup/$rel" \
+            "$dst_dir/$rel" "$src_dir/$rel" >>"$tmp" 2>/dev/null || true
+    done
+
+    lines=$(wc -l <"$tmp" | tr -d '[:space:]')
+    if (( lines == 0 )); then
+        rm -f "$tmp"
+        return 0
+    fi
+
+    if (( lines > max )); then
+        sed -n "1,${max}p" "$tmp" >"$tmp.preview"
+        _render_diff_file "$tmp.preview"
+        printf '  %s\n' "$(dim "… diff truncated ($lines lines total)")"
+        rm -f "$tmp" "$tmp.preview"
+    else
+        _render_diff_file "$tmp"
+        rm -f "$tmp"
+    fi
+}
+
 # Install one file from the repository into $HOME with change detection:
 #   destination missing   → install it
 #   destination identical → report "already up to date"
-#   destination differs   → ask before patching; the existing file is backed up
+#   destination differs   → show a diff and ask before patching; backup kept
 # Usage: install_repo_file <src> <dst> [mode] [default]
 #   mode    chmod applied to the installed file (e.g. 755)
 #   default default answer to the patch prompt, "y" or "n"
@@ -646,8 +733,11 @@ install_repo_file() {
         return 0
     fi
 
-    # Different content → the setup ships a newer version; ask before patching.
+    # Different content → the setup ships a newer version; show the diff and ask.
     warn "$(bold "$dst") already exists and differs from this Shell-Setup checkout (the setup has a newer version, or you customized it)."
+    if ! assume_yes; then
+        show_diff_preview "$dst" "$src" "$(basename "$dst")"
+    fi
     if ! assume_yes && ! confirm "  Replace it with the setup version? (your file is kept as a backup)" "$default"; then
         info "Kept your version of $(bold "$dst")."
         return 0
@@ -667,11 +757,12 @@ install_repo_file() {
     return 0
 }
 
-# List the files that differ from the setup and ask, once, whether to replace
-# them all. Arguments: dst_dir default rel-path...
+# List the files that differ from the setup, show a diff preview, then ask once
+# whether to replace them all.
+# Arguments: src_dir dst_dir default rel-path...
 ask_patch_files() {
-    local dst_dir="$1" default="$2"
-    shift 2
+    local src_dir="$1" dst_dir="$2" default="$3"
+    shift 3
 
     warn "$# file(s) under $(bold "$dst_dir") differ from this Shell-Setup checkout (the setup has a newer version, or they were customized):"
     local rel shown=0
@@ -688,6 +779,7 @@ ask_patch_files() {
         info "Auto-accepting (--yes): replacing the files listed above."
         return 0
     fi
+    show_diff_bulk "$src_dir" "$dst_dir" "$@"
     confirm "  Replace them with the setup version? (your files are kept as backups)" "$default"
 }
 
@@ -788,7 +880,7 @@ safe_copy_recursive() {
         return 0
     fi
 
-    if ask_patch_files "$dst_dir" y "${changed[@]}"; then
+    if ask_patch_files "$src_dir" "$dst_dir" y "${changed[@]}"; then
         patch_repo_files "$src_dir" "$dst_dir" "${changed[@]}"
     else
         info "Kept your $(( ${#changed[@]} )) modified file(s) in $(bold "$dst_dir")"
@@ -1077,7 +1169,7 @@ install_shell_configs() {
             info "$(bold "$same") module(s) in ~/.zsh/ are already up to date"
         fi
         if (( ${#changed[@]} > 0 )); then
-            if ask_patch_files "$ZSH_DIR" y "${changed[@]}"; then
+            if ask_patch_files "$REPO_DIR/zsh" "$ZSH_DIR" y "${changed[@]}"; then
                 patch_repo_files "$REPO_DIR/zsh" "$ZSH_DIR" "${changed[@]}"
             else
                 info "Kept your $(( ${#changed[@]} )) modified module(s) in $(bold "$ZSH_DIR")"
@@ -3287,7 +3379,7 @@ optional: Option 1 lists what breaks without them and defaults to "no".
 
 Existing files are never overwritten silently: new files are installed,
 identical files are reported as up to date, and files that differ from this
-checkout are listed and patched only after confirmation, keeping a
+checkout show a diff preview and are patched only after confirmation, keeping a
 <file>.bak.<timestamp> backup of your copy. Prompts default to "yes" for
 setup-owned files and to "no" for ~/.ssh/config (personal host entries).
 Non-interactive runs keep your files; use --yes (or set

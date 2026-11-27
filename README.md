@@ -105,7 +105,9 @@ copies out of the repository it first checks the destination:
 - **missing** → installed;
 - **identical content** → reported as `already up to date`;
 - **different content** (the setup ships a newer version, or you customized
-  the file) → the file is listed and you are asked before it is patched.
+  the file) → the file is listed with a unified diff preview and you are asked
+  before it is patched. The preview is `delta`-styled when `git-delta` is
+  available on a terminal, and plain otherwise; `~/.ssh` diffs are skipped.
   Accepting keeps your current copy next to the new one as
   `<file>.bak.<timestamp>`; declining leaves your file untouched.
 

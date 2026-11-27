@@ -293,28 +293,9 @@ EOF
     # -------------------------------------------------------------------------
     if [[ ("$mode_choice" == "2" || "$mode_choice" == "3" || "$mode_choice" == "4") && -f "$sign_key.pub" ]]; then
         header "Configuring Git Allowed Signers"
-        local git_config_dir="$HOME/.config/git"
-        local allowed_signers="$git_config_dir/allowed_signers"
-
-        mkdir -p "$git_config_dir"
-        touch "$allowed_signers"
-
         local sign_pub_content
         sign_pub_content="$(cat "$sign_key.pub")"
-        local key_type_and_data
-        key_type_and_data="$(echo "$sign_pub_content" | awk '{print $1, $2}')"
-
-        if grep -qF "$key_type_and_data" "$allowed_signers" 2>/dev/null; then
-            info "Signing key already present in $(bold "$allowed_signers")"
-        else
-            echo "$email $key_type_and_data" >> "$allowed_signers"
-            info "Added signing key for $(bold "$email") to $(bold "$allowed_signers")"
-        fi
-
-        # Ensure Git knows how to verify SSH signatures with allowed_signers
-        git config --global gpg.format ssh 2>/dev/null || true
-        git config --global commit.gpgsign true 2>/dev/null || true
-        git config --global gpg.ssh.allowedSignersFile "$allowed_signers" 2>/dev/null || true
+        add_allowed_signer "$email" "$sign_pub_content"
         info "Git verification reference configured in ~/.gitconfig (allowedSignersFile)."
         info "Note: Global user.signingkey is untouched; use ${list_shorts[0]:-acc}_vConfig per repository."
     fi
@@ -534,6 +515,10 @@ add_allowed_signer() {
     touch "$file"
 
     key_type_and_data="$(printf '%s\n' "$content" | awk '{print $1, $2}')"
+    if [[ -z "$key_type_and_data" ]]; then
+        warn "Cannot add an empty public key to $(bold "$file")"
+        return 1
+    fi
     if grep -qF "$key_type_and_data" "$file" 2>/dev/null; then
         info "Signing key already present in $(bold "$file")"
         return 0
@@ -642,6 +627,7 @@ audit_ssh_keys() {
     echo
 
     local -a orphan_keys=()
+    local -a missing_signers=()
     local k content fp missing sign_note
     for k in "${key_paths[@]}"; do
         content="$(key_pub_content "$k" 2>/dev/null || true)"
@@ -661,6 +647,9 @@ audit_ssh_keys() {
         sign_note=""
         if [[ -n "$content" ]] && ! key_in_allowed_signers "$content"; then
             sign_note=" (not a signer)"
+            # Only <User>_Signing keys are unambiguously signing keys. A bare
+            # <User> key may be auth-only, so it is never auto-registered.
+            [[ "$(basename "$k")" == *_Signing ]] && missing_signers+=("$k")
         fi
 
         if [[ ${#missing[@]} -eq 0 ]]; then
@@ -672,6 +661,32 @@ audit_ssh_keys() {
     done
 
     echo
+    if [[ ${#missing_signers[@]} -gt 0 ]]; then
+        warn "${#missing_signers[@]} signing key(s) are not registered in allowed_signers."
+        if ask_yes_no "  Add them to allowed_signers now?" y; then
+            local sk scontent semail sbase j
+            for sk in "${missing_signers[@]}"; do
+                scontent="$(key_pub_content "$sk" 2>/dev/null || true)"
+                sbase="$(basename "$sk")"
+                semail=""
+                for ((j = 0; j < ${#list_users[@]}; j++)); do
+                    if [[ "${list_users[j]}_Signing" == "$sbase" ]]; then
+                        semail="${list_emails[j]}"
+                        break
+                    fi
+                done
+                if [[ -z "$semail" ]]; then
+                    read -r -p "  Email/principal for $(basename "$sk"): " semail || true
+                fi
+                if [[ -n "$scontent" && -n "$semail" ]]; then
+                    add_allowed_signer "$semail" "$scontent" || true
+                fi
+            done
+        else
+            info "Skipped. Register later with: $(bold "bash ~/.ssh/setup.sh --sync-signers")"
+        fi
+    fi
+
     if [[ ${#orphan_keys[@]} -eq 0 ]]; then
         info "All private keys are mapped."
         return 0
@@ -892,5 +907,121 @@ main() {
     echo
     info "$(green "All SSH setups finished successfully!")"
 }
+
+# -----------------------------------------------------------------------------
+# Non-interactive signer reconciliation
+#
+# Registers signing keys that already exist in ~/.ssh but are missing from
+# ~/.config/git/allowed_signers. This is what makes restored backups, older
+# installs, and accounts added after key creation converge automatically.
+#
+# By default only <User>_Signing.pub is considered, because a bare <User>.pub
+# may be an authentication-only key. Pass --include-auth-keys to also register
+# <User>.pub (useful for mode 3 unified keys on legacy installs).
+# -----------------------------------------------------------------------------
+sync_allowed_signers() {
+    local include_auth="${1:-0}"
+    local ssh_dir="$HOME/.ssh"
+    local file="$HOME/.config/git/allowed_signers"
+    local added=0 present=0 skipped=0
+    local i user email pub content data
+
+    load_account_list
+
+    if [[ ${#list_users[@]} -eq 0 ]]; then
+        warn "No accounts found in ~/.config/git/accountList; nothing to sync."
+        return 0
+    fi
+
+    mkdir -p "$(dirname "$file")"
+    touch "$file"
+
+    for i in "${!list_users[@]}"; do
+        user="${list_users[i]}"
+        email="${list_emails[i]}"
+        pub=""
+        if [[ -f "$ssh_dir/${user}_Signing.pub" ]]; then
+            pub="$ssh_dir/${user}_Signing.pub"
+        elif [[ "$include_auth" == "1" && -f "$ssh_dir/${user}.pub" ]]; then
+            pub="$ssh_dir/${user}.pub"
+        fi
+
+        if [[ -z "$pub" ]]; then
+            skipped=$((skipped + 1))
+            continue
+        fi
+
+        content="$(cat "$pub" 2>/dev/null || true)"
+        data="$(printf '%s\n' "$content" | awk '{print $1, $2}')"
+        if [[ -z "$data" ]]; then
+            warn "Could not read a public key from $(bold "$pub")"
+            skipped=$((skipped + 1))
+            continue
+        fi
+
+        if grep -qF "$data" "$file" 2>/dev/null; then
+            present=$((present + 1))
+            continue
+        fi
+
+        printf '%s %s\n' "$email" "$data" >> "$file"
+        added=$((added + 1))
+        info "Added signer $(bold "$email") → $(bold "$(basename "$pub")")"
+    done
+
+    # Repair verification settings only. commit.gpgsign stays under the
+    # control of the explicit setup modes and the per-repository _vConfig.
+    if (( added > 0 )); then
+        git config --global gpg.format ssh 2>/dev/null || true
+        git config --global gpg.ssh.allowedSignersFile "$file" 2>/dev/null || true
+        info "Configured $(bold "gpg.format=ssh") and $(bold "gpg.ssh.allowedSignersFile")"
+    fi
+
+    info "Signer sync: $(green "$added") added, $(green "$present") already present, $(yellow "$skipped") skipped."
+    return 0
+}
+
+usage() {
+    cat <<'EOF'
+Usage: setup.sh [--sync-signers [--include-auth-keys]] [--help]
+
+  (no arguments)      Interactive SSH key and commit signing setup
+  --sync-signers      Register existing signing keys in allowed_signers
+  --include-auth-keys With --sync-signers, also register <User>.pub keys
+  --help              Show this help
+
+Examples:
+  bash ~/.ssh/setup.sh
+  bash ~/.ssh/setup.sh --sync-signers
+  bash ~/.ssh/setup.sh --sync-signers --include-auth-keys
+EOF
+}
+
+case "${1:-}" in
+    --sync-signers)
+        shift || true
+        _include_auth=0
+        for _arg in "$@"; do
+            case "$_arg" in
+                --include-auth-keys) _include_auth=1 ;;
+                *)
+                    err "Unknown option for --sync-signers: $_arg"
+                    exit 1
+                    ;;
+            esac
+        done
+        sync_allowed_signers "$_include_auth"
+        exit 0
+        ;;
+    -h|--help)
+        usage
+        exit 0
+        ;;
+    --*)
+        err "Unknown option: $1"
+        usage
+        exit 1
+        ;;
+esac
 
 main "$@"

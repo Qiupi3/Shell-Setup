@@ -183,6 +183,18 @@ ${s}_vConfig() {
     git config gpg.format ssh
     git config user.signingkey "\$_sign_key"
     git config commit.gpgsign true
+
+    local _allowed="\$HOME/.config/git/allowed_signers"
+    local _data
+    _data="\$(awk '{print \$1, \$2}' "\$_sign_key")"
+    if [[ -n "\$_data" ]]; then
+        mkdir -p "\$(dirname "\$_allowed")"
+        touch "\$_allowed"
+        if ! grep -qF "\$_data" "\$_allowed" 2>/dev/null; then
+            printf '%s %s\n' "${e}" "\$_data" >> "\$_allowed"
+        fi
+    fi
+    git config gpg.ssh.allowedSignersFile "\$_allowed"
     echo "Configured ${u} commit signing with \$_sign_key"
 }
 
@@ -441,6 +453,19 @@ ask_ssh_setup() {
     fi
 }
 
+# Register existing signing keys with allowed_signers after the account list
+# changes. Best-effort: setup.sh may not be installed yet.
+sync_allowed_signers_quiet() {
+    local ssh_script=""
+    if [[ -f "$HOME/.ssh/setup.sh" ]]; then
+        ssh_script="$HOME/.ssh/setup.sh"
+    elif [[ -n "$REPO_DIR" && -f "$REPO_DIR/.ssh/setup.sh" ]]; then
+        ssh_script="$REPO_DIR/.ssh/setup.sh"
+    fi
+    [[ -n "$ssh_script" ]] || return 0
+    bash "$ssh_script" --sync-signers >/dev/null 2>&1 || true
+}
+
 # -----------------------------------------------------------------------------
 # Main Interactive TUI Loop
 # -----------------------------------------------------------------------------
@@ -483,6 +508,7 @@ main() {
                 info "Finalizing configuration..."
                 save_account_list
                 generate_git_custom_zsh
+                sync_allowed_signers_quiet
                 if [[ "${SHELL_SETUP_NO_SSH_PROMPT:-0}" != "1" ]]; then
                     ask_ssh_setup
                 fi
@@ -504,6 +530,7 @@ case "${1:-}" in
     --sync|--generate)
         load_accounts
         generate_git_custom_zsh
+        sync_allowed_signers_quiet
         exit 0
         ;;
 esac

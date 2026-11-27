@@ -29,7 +29,18 @@ ssh-setup
    - **Generate both keys (separate)**: Two distinct keys (`<Username>` for Auth and `<Username>_Signing` for commit signing).
 5. Generates modern `Ed25519` key pairs (`ssh-keygen -t ed25519`).
 6. Configures `~/.config/git/allowed_signers` automatically when signing keys are set up, keeping `~/.gitconfig` global signing key untouched for account wrappers.
-7. Prints public keys formatted for GitHub, with instructions for adding them.
+7. Registers signing keys that already exist but are missing from `allowed_signers` (for example after restoring an SSH-only backup). The audit offers to add `*_Signing` keys, and `bash ~/.ssh/setup.sh --sync-signers` does it non-interactively.
+8. Prints public keys formatted for GitHub, with instructions for adding them.
+
+### Repairing a missing `allowed_signers` entry
+
+If `~/.config/git/allowed_signers` is empty or missing a key (common after restoring an SSH backup that predates this feature), run:
+
+```bash
+bash ~/.ssh/setup.sh --sync-signers
+```
+
+This scans `~/.config/git/accountList` and registers every existing `~/.ssh/<Username>_Signing.pub`. It is idempotent and never touches `commit.gpgsign`. Only `<Username>_Signing.pub` is considered by default because a bare `<Username>.pub` may be an authentication-only key; pass `--include-auth-keys` to also register bare keys (for legacy unified-key setups).
 
 ---
 

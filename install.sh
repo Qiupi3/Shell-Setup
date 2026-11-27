@@ -1369,6 +1369,7 @@ install_git_ssh() {
     count="$(account_entry_count)"
     if (( count > 0 )); then
         sync_git_wrappers
+        sync_allowed_signers
     fi
 
     echo
@@ -1405,6 +1406,14 @@ sync_git_wrappers() {
     local customizer="$HOME/.zsh/customizeGit.sh"
     [[ -f "$customizer" ]] || return 0
     SHELL_SETUP_NO_SSH_PROMPT=1 bash "$customizer" --sync >/dev/null 2>&1 || return 0
+}
+
+# Register signing keys that already exist in ~/.ssh but are missing from
+# ~/.config/git/allowed_signers (restored backups, older installs, or accounts
+# added after the keys were created). Best-effort: never fail the install.
+sync_allowed_signers() {
+    [[ -f "$HOME/.ssh/setup.sh" ]] || return 0
+    bash "$HOME/.ssh/setup.sh" --sync-signers >/dev/null 2>&1 || true
 }
 
 # Run the SSH helper once, with a consistent success/failure message.
@@ -1470,6 +1479,15 @@ setup_gitconfig() {
         git config --global delta.side-by-side false 2>/dev/null || true
         git config --global merge.conflictstyle diff3 2>/dev/null || true
         git config --global diff.colorMoved default 2>/dev/null || true
+    fi
+
+    # Never leave an empty allowed_signers file next to real signing keys.
+    # The SSH helper may not be installed yet (fresh install), so only hint in
+    # that case; install_git_ssh runs the sync once the helper exists.
+    if [[ -f "$HOME/.ssh/setup.sh" ]]; then
+        sync_allowed_signers
+    elif [[ ! -s "$allowed_signers" ]] && compgen -G "$HOME/.ssh/*_Signing.pub" >/dev/null 2>&1; then
+        info "Existing signing keys found. Register them with: $(bold "bash ~/.ssh/setup.sh --sync-signers")"
     fi
 
     info "Global Git configuration setup completed."
@@ -3506,6 +3524,7 @@ main() {
                     ;;
                 --git-accounts)
                     setup_git_accounts
+                    sync_allowed_signers
                     patch_zshrc
                     shift
                     ;;

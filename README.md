@@ -12,7 +12,7 @@ A modular, cross-platform Zsh and development environment configuration for **Te
 - **Unified Git Utilities & Submodule Shortcuts**: Comprehensive Git aliases and submodule commands merged into `zsh/git-aliases.zsh` with descriptions, example usages, safety indicators (`[DESTRUCTIVE]`), and auto-resetting author overrides (`gcase`).
 - **Git accounts without leaking data**: `customizeGit.sh` writes accounts and generated wrappers only under `$HOME`. The repository ships no usernames, emails, or private wrappers.
 - **SSH key audit**: existing keys in `~/.ssh` are inspected and can be mapped to a Git account or to commit signing without regenerating them. New `ed25519` keys, `allowed_signers`, and host aliases are handled by `ssh-setup`.
-- **Termux SSH backup**: `Termux/ssh-backup.sh` backs up `~/.ssh` from Termux native and every proot-distro container as a single passphrase-encrypted GPG archive (`Termux-SSH-Backup.tar.gpg`) in Android shared storage, with a matching restore flow, local safety copies, and automatic cleanup after a successful restore. No key file is used.
+- **Termux SSH backup**: `Termux/ssh-backup.sh` backs up `~/.ssh` plus `~/.config/git/{allowed_signers,accountList}` from Termux native and every proot-distro container as a single passphrase-encrypted GPG archive (`Termux-SSH-Backup.tar.gpg`) in Android shared storage, with a matching restore flow, local safety copies, and automatic cleanup after a successful restore. No key file is used.
 - **Selectable extensions**: a multi-select picker (Space to toggle, Enter to install) for individual languages (Python, Node.js, PHP, Go, Rust, Java), CLI tooling (ripgrep, fd, fzf, jq, tmux, gh, …; installing **eza** offers a Nerd Font for its icons), Markdown previewers (**leaf**, **glow**), the Flutter SDK on Linux/macOS, and AI coding tools (Antigravity, plus OpenCode inside proot-distro) instead of everything at once.
 - **Extension uninstall**: Option 6 lists only tools that are currently installed and removes the selected ones — OS packages through `apt`/`brew`/`pkg`, and upstream-installed tools (uv, Bun, pnpm, Deno, Flutter, OpenCode, Antigravity, leaf, glow) from their `$HOME` directories.
 - **System Cleanup & Storage Inspection**: Tailored storage usage inspection aliases (`hdu`, `pdu`, `sdu`, etc.) and cache cleanup scripts for macOS (`Mac/clean-up.sh`, `Mac/chrclean.sh`) and Termux (`Termux/clean-up.sh`).
@@ -424,7 +424,7 @@ Shell-Setup/
 └── Termux/
     ├── base.sh                 # Termux-specific aliases (pkgup, pkgin, storage shortcuts)
     ├── clean-up.sh             # Unified Termux smart cleanup editor & storage analysis
-    ├── ssh-backup.sh           # Encrypted GPG backup/restore of Termux/proot-distro ~/.ssh
+    ├── ssh-backup.sh           # Encrypted GPG backup/restore of ~/.ssh + ~/.config/git
     ├── .termux/                # Color scheme & termux.properties (installed to ~/.termux/)
     ├── .zshrc                  # Modular Termux .zshrc
     └── README.md               # Termux guide
@@ -529,7 +529,7 @@ ssh-setup
    - **Both as one (unified)**: ONE key used for both authentication (`~/.ssh/config`) and commit signing (`allowed_signers`).
    - **Generate both keys (separate)**: Generates two distinct keys (`<Username>` for Auth and `<Username>_Signing` for commit signing).
 5. **Automated Keypair Generation**: Generates modern `ed25519` key pairs with prompted email and username (or pre-filled from account list).
-6. **Git Commit Signing Configuration**: When generating a signing key, ensures `~/.config/git/allowed_signers` is updated and global `gpg.format = ssh`, `commit.gpgsign = true`, and `gpg.ssh.allowedSignersFile` are configured.
+6. **Git Commit Signing Configuration**: When generating a signing key, ensures `~/.config/git/allowed_signers` is updated and global `gpg.format = ssh`, `commit.gpgsign = true`, and `gpg.ssh.allowedSignersFile` are configured. Existing signing keys are reconciled automatically at install time and via `bash ~/.ssh/setup.sh --sync-signers`; the audit also offers to add `*_Signing` keys that are missing from `allowed_signers`.
 7. **Multi-Account SSH Host Alias**: Automatically creates host entries in `~/.ssh/config` for custom accounts (e.g., `Host github.com-Work`).
 8. **GitHub Ready**: Prints formatted public key blocks with instructions for adding them to GitHub.
 

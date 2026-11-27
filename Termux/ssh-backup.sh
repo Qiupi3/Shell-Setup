@@ -32,6 +32,10 @@ fi
 #   - Termux native
 #   - every installed proot-distro container (new and legacy layouts)
 #
+# and also the Git identity files that live outside ~/.ssh:
+#   - ~/.config/git/allowed_signers
+#   - ~/.config/git/accountList
+#
 # and stores them as one passphrase-encrypted archive in Android shared storage:
 #   <shared storage>/Termux-SSH-Backup/Termux-SSH-Backup.tar.gpg
 #
@@ -109,10 +113,15 @@ BACKUP_LABELS=()
 BACKUP_SOURCES=()
 BACKUP_RELS=()
 
+BACKUP_CONFIG_LABELS=()
+BACKUP_CONFIG_SOURCES=()
+BACKUP_CONFIG_RELS=()
+
 RESTORE_LABELS=()
 RESTORE_SOURCES=()
 RESTORE_TARGETS=()
 RESTORE_RELS=()
+RESTORE_KINDS=()
 
 # -----------------------------------------------------------------------------
 # Cleanup & Temporary Directories
@@ -156,7 +165,7 @@ Termux/proot-distro and Android shared storage.
 
 Usage:
   $SCRIPT_NAME                    Interactive menu
-  $SCRIPT_NAME --backup           Back up Termux and all proot-distro ~/.ssh dirs
+  $SCRIPT_NAME --backup           Back up ~/.ssh and ~/.config/git in every environment
   $SCRIPT_NAME --restore          Restore all backups into their environments
   $SCRIPT_NAME --status           Show detected sources and existing backups
   $SCRIPT_NAME --keep             Keep the backup after a successful restore
@@ -187,8 +196,11 @@ Encryption:
 
 Archive layout:
   termux/.ssh
+  termux/config/git/{allowed_signers,accountList}
   proot-distro/<container>/root/.ssh
+  proot-distro/<container>/root/config/git/
   proot-distro/<container>/home/<user>/.ssh
+  proot-distro/<container>/home/<user>/config/git/
 
 Restore cleanup:
   After a successful restore, the encrypted archive and the local
@@ -597,6 +609,26 @@ copy_tree() {
     return 0
 }
 
+# Git identity files live in ~/.config/git, not ~/.ssh. Copy only the two
+# files this project owns; never pull unrelated Git config into the archive.
+copy_config_files() {
+    local src="$1" dest="$2"
+    local name=""
+
+    [[ -d "$src" ]] || return 0
+
+    if [[ $DRY_RUN -eq 1 ]]; then
+        info "[dry-run] copy ${src}/{allowed_signers,accountList} → ${dest}/"
+        return 0
+    fi
+
+    mkdir -p "$dest" || return 1
+    for name in allowed_signers accountList; do
+        [[ -f "$src/$name" ]] && cp -p "$src/$name" "$dest/$name" || true
+    done
+    return 0
+}
+
 count_files() {
     local dir="$1"
     find "$dir" -type f 2>/dev/null | wc -l | tr -d ' '
@@ -645,6 +677,20 @@ add_backup_source() {
     BACKUP_RELS+=("$rel")
 }
 
+add_config_source() {
+    local label="$1" src="$2" rel="$3" existing=""
+
+    [[ -d "$src" ]] || return 0
+
+    for existing in "${BACKUP_CONFIG_RELS[@]}"; do
+        [[ "$existing" == "$rel" ]] && return 0
+    done
+
+    BACKUP_CONFIG_LABELS+=("$label")
+    BACKUP_CONFIG_SOURCES+=("$src")
+    BACKUP_CONFIG_RELS+=("$rel")
+}
+
 add_proot_container_sources() {
     local name="$1" rootfs="$2" home_dir="" user=""
 
@@ -654,13 +700,23 @@ add_proot_container_sources() {
             "$rootfs/root/.ssh" \
             "proot-distro/$name/root"
     fi
+    add_config_source \
+        "proot-distro/$name/root (git config)" \
+        "$rootfs/root/.config/git" \
+        "proot-distro/$name/root"
 
     for home_dir in "$rootfs"/home/*; do
-        [[ -d "$home_dir/.ssh" ]] || continue
+        [[ -d "$home_dir" ]] || continue
         user="$(basename "$home_dir")"
-        add_backup_source \
-            "proot-distro/$name/home/$user" \
-            "$home_dir/.ssh" \
+        if [[ -d "$home_dir/.ssh" ]]; then
+            add_backup_source \
+                "proot-distro/$name/home/$user" \
+                "$home_dir/.ssh" \
+                "proot-distro/$name/home/$user"
+        fi
+        add_config_source \
+            "proot-distro/$name/home/$user (git config)" \
+            "$home_dir/.config/git" \
             "proot-distro/$name/home/$user"
     done
 }
@@ -670,7 +726,12 @@ collect_backup_sources() {
     BACKUP_SOURCES=()
     BACKUP_RELS=()
 
+    BACKUP_CONFIG_LABELS=()
+    BACKUP_CONFIG_SOURCES=()
+    BACKUP_CONFIG_RELS=()
+
     add_backup_source "termux" "$TERMUX_HOME_DIR/.ssh" "termux"
+    add_config_source "termux (git config)" "$TERMUX_HOME_DIR/.config/git" "termux"
 
     local dir="" name="" rootfs=""
 
@@ -700,6 +761,12 @@ collect_backup_sources() {
             "$HOME/.ssh" \
             "proot-distro/$CURRENT_CONTAINER/${HOME#/}"
     fi
+    if [[ $IN_PROOT -eq 1 && -n "$CURRENT_CONTAINER" && -d "$HOME/.config/git" ]]; then
+        add_config_source \
+            "proot-distro/$CURRENT_CONTAINER (current git config)" \
+            "$HOME/.config/git" \
+            "proot-distro/$CURRENT_CONTAINER/${HOME#/}"
+    fi
 }
 
 # -----------------------------------------------------------------------------
@@ -723,6 +790,9 @@ write_manifest() {
         echo "# Entries (relative to archive root):"
         for i in "${!BACKUP_RELS[@]}"; do
             echo "${BACKUP_RELS[i]}/.ssh <- ${BACKUP_SOURCES[i]}"
+        done
+        for i in "${!BACKUP_CONFIG_RELS[@]}"; do
+            echo "${BACKUP_CONFIG_RELS[i]}/config/git <- ${BACKUP_CONFIG_SOURCES[i]}"
         done
     } > "$manifest" 2>/dev/null || warn "Could not write $manifest"
 }
@@ -794,8 +864,8 @@ do_backup() {
 
     header "Backup SSH Files (Encrypted)"
 
-    if [[ ${#BACKUP_SOURCES[@]} -eq 0 ]]; then
-        warn "No ~/.ssh directories were found in Termux or proot-distro."
+    if [[ ${#BACKUP_SOURCES[@]} -eq 0 && ${#BACKUP_CONFIG_SOURCES[@]} -eq 0 ]]; then
+        warn "No ~/.ssh or ~/.config/git directories were found in Termux or proot-distro."
         return 0
     fi
 
@@ -807,6 +877,10 @@ do_backup() {
     for i in "${!BACKUP_SOURCES[@]}"; do
         printf "    %s %s\n" "$(cyan "${BACKUP_LABELS[i]}")" "${DIM}→${N} ${BACKUP_RELS[i]}/.ssh"
         printf "      %s\n" "${BACKUP_SOURCES[i]}"
+    done
+    for i in "${!BACKUP_CONFIG_SOURCES[@]}"; do
+        printf "    %s %s\n" "$(cyan "${BACKUP_CONFIG_LABELS[i]}")" "${DIM}→${N} ${BACKUP_CONFIG_RELS[i]}/config/git"
+        printf "      %s\n" "${BACKUP_CONFIG_SOURCES[i]}"
     done
     echo
 
@@ -863,6 +937,21 @@ do_backup() {
         fi
     done
 
+    for i in "${!BACKUP_CONFIG_SOURCES[@]}"; do
+        dest="$stage/${BACKUP_CONFIG_RELS[i]}/config/git"
+        info "Adding ${BACKUP_CONFIG_LABELS[i]}..."
+
+        if copy_config_files "${BACKUP_CONFIG_SOURCES[i]}" "$dest"; then
+            files="$(count_files "$dest")"
+            total=$((total + files))
+            info "Staged ${files} file(s)."
+        else
+            err "Failed to stage ${BACKUP_CONFIG_LABELS[i]}."
+            clear_passphrase
+            return 1
+        fi
+    done
+
     write_manifest "$stage"
 
     info "Encrypting archive with GPG (AES-256)..."
@@ -890,7 +979,7 @@ do_backup() {
 # Restore Action Discovery
 # -----------------------------------------------------------------------------
 add_restore_action() {
-    local label="$1" src="$2" target="$3" rel="$4" existing=""
+    local label="$1" src="$2" target="$3" rel="$4" kind="${5:-ssh}" existing=""
 
     [[ -d "$src" ]] || return 0
 
@@ -902,6 +991,24 @@ add_restore_action() {
     RESTORE_SOURCES+=("$src")
     RESTORE_TARGETS+=("$target")
     RESTORE_RELS+=("$rel")
+    RESTORE_KINDS+=("$kind")
+}
+
+# Resolve where a proot-distro entry should be restored. rel is "root" or
+# "home/<user>"; subpath is ".ssh" or ".config/git". Returns non-zero when the
+# container is not installed and this is not the current environment.
+resolve_proot_target() {
+    local name="$1" rootfs="$2" rel="$3" subpath="$4"
+
+    if [[ -n "$rootfs" ]]; then
+        printf '%s\n' "$rootfs/$rel/$subpath"
+        return 0
+    fi
+    if [[ $IN_PROOT -eq 1 && "$name" == "$CURRENT_CONTAINER" && "${HOME#/}" == "$rel" ]]; then
+        printf '%s\n' "$HOME/$subpath"
+        return 0
+    fi
+    return 1
 }
 
 collect_restore_actions() {
@@ -912,6 +1019,7 @@ collect_restore_actions() {
     RESTORE_SOURCES=()
     RESTORE_TARGETS=()
     RESTORE_RELS=()
+    RESTORE_KINDS=()
 
     if [[ -d "$stage/termux/.ssh" ]]; then
         add_restore_action \
@@ -920,6 +1028,14 @@ collect_restore_actions() {
             "$TERMUX_HOME_DIR/.ssh" \
             "termux"
     fi
+    if [[ -d "$stage/termux/config/git" ]]; then
+        add_restore_action \
+            "termux (git config)" \
+            "$stage/termux/config/git" \
+            "$TERMUX_HOME_DIR/.config/git" \
+            "termux" \
+            "config"
+    fi
 
     for cdir in "$stage"/proot-distro/*; do
         [[ -d "$cdir" ]] || continue
@@ -927,41 +1043,57 @@ collect_restore_actions() {
         rootfs="$(container_rootfs "$name" 2>/dev/null || true)"
 
         if [[ -d "$cdir/root/.ssh" ]]; then
-            if [[ -n "$rootfs" ]]; then
-                target="$rootfs/root/.ssh"
-            elif [[ $IN_PROOT -eq 1 && "$name" == "$CURRENT_CONTAINER" && "${HOME#/}" == "root" ]]; then
-                target="$HOME/.ssh"
+            if target="$(resolve_proot_target "$name" "$rootfs" "root" ".ssh")"; then
+                add_restore_action \
+                    "proot-distro/$name/root" \
+                    "$cdir/root/.ssh" \
+                    "$target" \
+                    "proot-distro/$name/root"
             else
                 warn "Skipping proot-distro/$name/root: container not found."
-                target=""
             fi
-
-            [[ -n "$target" ]] && add_restore_action \
-                "proot-distro/$name/root" \
-                "$cdir/root/.ssh" \
-                "$target" \
-                "proot-distro/$name/root"
+        fi
+        if [[ -d "$cdir/root/config/git" ]]; then
+            if target="$(resolve_proot_target "$name" "$rootfs" "root" ".config/git")"; then
+                add_restore_action \
+                    "proot-distro/$name/root (git config)" \
+                    "$cdir/root/config/git" \
+                    "$target" \
+                    "proot-distro/$name/root" \
+                    "config"
+            else
+                warn "Skipping proot-distro/$name/root git config: container not found."
+            fi
         fi
 
         for home_dir in "$cdir"/home/*; do
-            [[ -d "$home_dir/.ssh" ]] || continue
+            [[ -d "$home_dir" ]] || continue
             user="$(basename "$home_dir")"
             rel="home/$user"
 
-            if [[ -n "$rootfs" ]]; then
-                target="$rootfs/$rel/.ssh"
-            elif [[ $IN_PROOT -eq 1 && "$name" == "$CURRENT_CONTAINER" && "${HOME#/}" == "$rel" ]]; then
-                target="$HOME/.ssh"
-            else
-                warn "Skipping proot-distro/$name/$rel: container not found."
-                target=""
+            if [[ -d "$home_dir/.ssh" ]]; then
+                if target="$(resolve_proot_target "$name" "$rootfs" "$rel" ".ssh")"; then
+                    add_restore_action \
+                        "proot-distro/$name/$rel" \
+                        "$home_dir/.ssh" \
+                        "$target" \
+                        "proot-distro/$name/$rel"
+                else
+                    warn "Skipping proot-distro/$name/$rel: container not found."
+                fi
             fi
-
-            [[ -n "$target" ]] && add_restore_action \
-                "proot-distro/$name/$rel" \
-                "$home_dir/.ssh" \
-                "$target" \
-                "proot-distro/$name/$rel"
+            if [[ -d "$home_dir/config/git" ]]; then
+                if target="$(resolve_proot_target "$name" "$rootfs" "$rel" ".config/git")"; then
+                    add_restore_action \
+                        "proot-distro/$name/$rel (git config)" \
+                        "$home_dir/config/git" \
+                        "$target" \
+                        "proot-distro/$name/$rel" \
+                        "config"
+                else
+                    warn "Skipping proot-distro/$name/$rel git config: container not found."
+                fi
+            fi
         done
     done
 }
@@ -1026,7 +1158,7 @@ do_restore() {
     collect_restore_actions "$stage"
 
     if [[ ${#RESTORE_SOURCES[@]} -eq 0 ]]; then
-        warn "No restorable .ssh directories were found in the archive."
+        warn "No restorable .ssh or ~/.config/git files were found in the archive."
         rm -rf "$stage" 2>/dev/null || true
         return 0
     fi
@@ -1040,7 +1172,7 @@ do_restore() {
     done
     echo
 
-    local confirm_prompt="Restore these files? Same-name files in each ~/.ssh will be overwritten."
+    local confirm_prompt="Restore these files? Same-name files in each ~/.ssh and ~/.config/git will be overwritten."
     if [[ $KEEP_BACKUP -eq 0 ]]; then
         confirm_prompt+=" The encrypted archive will then be removed from shared storage."
     fi
@@ -1059,15 +1191,18 @@ do_restore() {
 
     local safety_root="$TERMUX_HOME_DIR/$SAFETY_DIR_NAME/$(date '+%Y%m%d-%H%M%S')-$$"
     local safety_created=0
-    local failed=0 target="" files=""
+    local failed=0 target="" files="" kind="" safety_sub=""
 
     for i in "${!RESTORE_SOURCES[@]}"; do
         target="${RESTORE_TARGETS[i]}"
+        kind="${RESTORE_KINDS[i]:-ssh}"
+        safety_sub="${RESTORE_RELS[i]}/.ssh"
+        [[ "$kind" == "config" ]] && safety_sub="${RESTORE_RELS[i]}/config/git"
         info "Restoring ${RESTORE_LABELS[i]}..."
 
         if [[ -d "$target" ]]; then
-            info "Saving current files to ${safety_root}/${RESTORE_RELS[i]}/.ssh"
-            if copy_tree "$target" "$safety_root/${RESTORE_RELS[i]}/.ssh"; then
+            info "Saving current files to ${safety_root}/${safety_sub}"
+            if copy_tree "$target" "$safety_root/${safety_sub}"; then
                 safety_created=1
             else
                 warn "Could not save a safety copy of $target"
@@ -1075,7 +1210,9 @@ do_restore() {
         fi
 
         if copy_tree "${RESTORE_SOURCES[i]}" "$target"; then
-            fix_ssh_permissions "$target"
+            if [[ "$kind" == "ssh" ]]; then
+                fix_ssh_permissions "$target"
+            fi
             files="$(count_files "$target")"
             info "Restored ${files} file(s)."
         else
@@ -1095,6 +1232,13 @@ do_restore() {
     fi
 
     info "$(green "Restore complete.")"
+
+    # Older archives contain only ~/.ssh. Rebuild allowed_signers from the
+    # restored signing keys so verification still works after a restore.
+    if [[ -f "$HOME/.ssh/setup.sh" ]]; then
+        info "Reconciling allowed_signers with restored signing keys..."
+        bash "$HOME/.ssh/setup.sh" --sync-signers >/dev/null 2>&1 || true
+    fi
 
     if [[ $KEEP_BACKUP -eq 1 ]]; then
         info "Encrypted archive kept: $(bold "$BACKUP_ARCHIVE")"
@@ -1154,6 +1298,17 @@ show_status() {
         local i=""
         for i in "${!BACKUP_SOURCES[@]}"; do
             printf "    %s  %s\n" "$(cyan "${BACKUP_LABELS[i]}")" "${BACKUP_SOURCES[i]}"
+        done
+    fi
+    echo
+
+    echo "  Detected Git config sources:"
+    if [[ ${#BACKUP_CONFIG_SOURCES[@]} -eq 0 ]]; then
+        echo "    (none)"
+    else
+        local i=""
+        for i in "${!BACKUP_CONFIG_SOURCES[@]}"; do
+            printf "    %s  %s\n" "$(cyan "${BACKUP_CONFIG_LABELS[i]}")" "${BACKUP_CONFIG_SOURCES[i]}"
         done
     fi
     echo

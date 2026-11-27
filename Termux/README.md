@@ -84,7 +84,7 @@ Run `./clean-up.sh` to launch the interactive main menu:
 
 # 5. SSH Backup & Restore
 
-`Termux/ssh-backup.sh` backs up every `~/.ssh` directory from Termux native and all installed proot-distro containers, encrypts the archive with GPG, and writes it to Android shared storage. Restore decrypts the archive and copies each environment's files back into its own `~/.ssh`.
+`Termux/ssh-backup.sh` backs up every `~/.ssh` directory from Termux native and all installed proot-distro containers, plus each environment's `~/.config/git/allowed_signers` and `~/.config/git/accountList`, encrypts the archive with GPG, and writes it to Android shared storage. Restore decrypts the archive and copies each environment's files back into its own `~/.ssh` and `~/.config/git`.
 
 From the repository checkout:
 
@@ -157,8 +157,12 @@ The decrypted archive contains the per-environment layout:
 
 ```text
 termux/.ssh/
+termux/config/git/allowed_signers
+termux/config/git/accountList
 proot-distro/<container>/root/.ssh/
+proot-distro/<container>/root/config/git/
 proot-distro/<container>/home/<user>/.ssh/
+proot-distro/<container>/home/<user>/config/git/
 manifest.txt
 ```
 
@@ -167,8 +171,9 @@ manifest.txt
 - Runs `termux-setup-storage` automatically when Android storage access is missing in Termux native.
 - Uses the Termux home and `/sdcard` bind mounts when run inside proot-distro.
 - Detects both the current proot-distro layout (`containers/<name>/rootfs`) and the legacy `installed-rootfs/<name>` layout.
-- Decrypts into a private temporary directory, then copies files into each target `~/.ssh`.
+- Decrypts into a private temporary directory, then copies files into each target `~/.ssh` and `~/.config/git`.
 - Saves pre-restore copies locally under `~/.ssh-backup-safety/<timestamp>-<pid>/` (never in shared storage), and resets permissions (`700` for directories, `600` for private files, `644` for `*.pub`).
+- After a restore, runs `bash ~/.ssh/setup.sh --sync-signers` for the current environment so `allowed_signers` is rebuilt from restored signing keys even when the archive predates the Git-config support.
 - Removes the encrypted archive and local safety copies after a successful restore by default. Use `--keep` (or `--no-clean`) to retain them. If restore fails, both are kept for retry.
 
 > Android shared storage is readable by apps with storage permission. The GPG archive protects private keys while it is stored there, but the passphrase is the only thing standing between that file and your keys. Use a strong passphrase, never store it on the device, and remove the archive when it is no longer needed.

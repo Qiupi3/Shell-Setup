@@ -1545,17 +1545,40 @@ account_entry_count() {
 # interactive manager. Keeps clone wrappers available when Option 3 is run on
 # an existing account list (for example after a fresh install or an update).
 sync_git_wrappers() {
-    local customizer="$HOME/.zsh/customizeGit.sh"
-    [[ -f "$customizer" ]] || return 0
-    SHELL_SETUP_NO_SSH_PROMPT=1 bash "$customizer" --sync >/dev/null 2>&1 || return 0
+    # Prefer this checkout's customizer: an older installed copy can call
+    # ~/.ssh/setup.sh --sync-signers without checking support, which opens the
+    # interactive SSH menu invisibly and looks like a hang.
+    local customizer=""
+    if [[ -f "$REPO_DIR/zsh/customizeGit.sh" ]]; then
+        customizer="$REPO_DIR/zsh/customizeGit.sh"
+    elif [[ -f "$HOME/.zsh/customizeGit.sh" ]]; then
+        customizer="$HOME/.zsh/customizeGit.sh"
+    fi
+    [[ -n "$customizer" ]] || return 0
+
+    SHELL_SETUP_NO_SSH_PROMPT=1 bash "$customizer" --sync </dev/null >/dev/null 2>&1 || return 0
 }
 
 # Register signing keys that already exist in ~/.ssh but are missing from
 # ~/.config/git/allowed_signers (restored backups, older installs, or accounts
 # added after the keys were created). Best-effort: never fail the install.
 sync_allowed_signers() {
-    [[ -f "$HOME/.ssh/setup.sh" ]] || return 0
-    bash "$HOME/.ssh/setup.sh" --sync-signers >/dev/null 2>&1 || true
+    # Older helpers ignored arguments and opened the interactive SSH menu.
+    # Because this sync hides stdout/stderr, that looked like the installer
+    # hanging on an invisible prompt. Only call a helper that implements the
+    # non-interactive flag, and fall back to the current copy in this checkout
+    # while ~/.ssh/setup.sh is still outdated.
+    local helper=""
+    if [[ -f "$HOME/.ssh/setup.sh" ]] \
+        && grep -q -- '--sync-signers)' "$HOME/.ssh/setup.sh" 2>/dev/null; then
+        helper="$HOME/.ssh/setup.sh"
+    elif [[ -f "$REPO_DIR/.ssh/setup.sh" ]] \
+        && grep -q -- '--sync-signers)' "$REPO_DIR/.ssh/setup.sh" 2>/dev/null; then
+        helper="$REPO_DIR/.ssh/setup.sh"
+    fi
+    [[ -n "$helper" ]] || return 0
+
+    bash "$helper" --sync-signers </dev/null >/dev/null 2>&1 || true
 }
 
 # Run the SSH helper once, with a consistent success/failure message.

@@ -1235,9 +1235,13 @@ do_restore() {
 
     # Older archives contain only ~/.ssh. Rebuild allowed_signers from the
     # restored signing keys so verification still works after a restore.
-    if [[ -f "$HOME/.ssh/setup.sh" ]]; then
+    # Older helpers ignored arguments and opened the interactive SSH menu; with
+    # output hidden that would look like the restore hanging. Only call a
+    # helper that implements the non-interactive flag.
+    if [[ -f "$HOME/.ssh/setup.sh" ]] \
+        && grep -q -- '--sync-signers)' "$HOME/.ssh/setup.sh" 2>/dev/null; then
         info "Reconciling allowed_signers with restored signing keys..."
-        bash "$HOME/.ssh/setup.sh" --sync-signers >/dev/null 2>&1 || true
+        bash "$HOME/.ssh/setup.sh" --sync-signers </dev/null >/dev/null 2>&1 || true
     fi
 
     if [[ $KEEP_BACKUP -eq 1 ]]; then

@@ -456,14 +456,18 @@ ask_ssh_setup() {
 # Register existing signing keys with allowed_signers after the account list
 # changes. Best-effort: setup.sh may not be installed yet.
 sync_allowed_signers_quiet() {
-    local ssh_script=""
-    if [[ -f "$HOME/.ssh/setup.sh" ]]; then
-        ssh_script="$HOME/.ssh/setup.sh"
-    elif [[ -n "$REPO_DIR" && -f "$REPO_DIR/.ssh/setup.sh" ]]; then
-        ssh_script="$REPO_DIR/.ssh/setup.sh"
-    fi
+    local ssh_script="" candidate
+    for candidate in "$HOME/.ssh/setup.sh" "${REPO_DIR:+$REPO_DIR/.ssh/setup.sh}"; do
+        [[ -n "$candidate" && -f "$candidate" ]] || continue
+        # Older helpers ignored arguments and opened the interactive SSH menu.
+        # With output hidden that looks like a hang, so require the real flag
+        # and try the checkout's current helper when ~/.ssh/setup.sh is stale.
+        grep -q -- '--sync-signers)' "$candidate" 2>/dev/null || continue
+        ssh_script="$candidate"
+        break
+    done
     [[ -n "$ssh_script" ]] || return 0
-    bash "$ssh_script" --sync-signers >/dev/null 2>&1 || true
+    bash "$ssh_script" --sync-signers </dev/null >/dev/null 2>&1 || true
 }
 
 # -----------------------------------------------------------------------------

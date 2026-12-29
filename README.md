@@ -1,20 +1,20 @@
 # Shell-Setup
 
-A modular, cross-platform Zsh and development environment configuration for **Termux (Android)**, **macOS**, and **Linux**.
+A modular, cross-platform Zsh and development environment configuration for **Termux (Android)**, **macOS**, **Linux**, and **iSH (Alpine on iOS)**.
 
 ## Features
 
 - **Selectable modules**: Shell environment, Neovim, Git accounts & SSH, Extensions, and Uninstall — plus an optional Ubuntu/Debian proot-distro bootstrap. Install only what you need; each module is self-sufficient.
 - **Change-aware updates**: every file copied into `$HOME` is checked first. Missing files are installed, identical files are skipped, and files that differ from the setup are only patched after confirmation — your current copy is always kept as `<file>.bak.<timestamp>` (`--yes` auto-accepts).
 - **Modular Zsh**: Core shell modules are maintained in `zsh/` (`aliases.zsh`, `git-aliases.zsh`, `git-functions.zsh`, `prompt.zsh`), copied to `~/.zsh/`, and sourced dynamically by `~/.zshrc`.
-- **Environment Base Configs**: Platform-specific shortcuts (`base.sh`) installed as `~/.zsh/base.zsh` (e.g., Homebrew aliases on macOS, pkg/storage aliases on Termux, sudo-aware apt aliases on Ubuntu/Debian).
+- **Environment Base Configs**: Platform-specific shortcuts (`base.sh`) installed as `~/.zsh/base.zsh` (e.g., Homebrew aliases on macOS, pkg/storage aliases on Termux, sudo-aware apt aliases on Ubuntu/Debian, and apk aliases on iSH/Alpine).
 - **Neovim as the default editor**: Config from `.config/nvim/` is installed to `~/.config/nvim`, with an `EDITOR`/`VISUAL` block appended to `~/.zshrc` and `git core.editor` set. Owned exclusively by Option 2.
 - **Unified Git Utilities & Submodule Shortcuts**: Comprehensive Git aliases and submodule commands merged into `zsh/git-aliases.zsh` with descriptions, example usages, safety indicators (`[DESTRUCTIVE]`), and auto-resetting author overrides (`gcase`).
 - **Git accounts without leaking data**: `customizeGit.sh` writes accounts and generated wrappers only under `$HOME`. The repository ships no usernames, emails, or private wrappers.
 - **SSH key audit**: existing keys in `~/.ssh` are inspected and can be mapped to a Git account or to commit signing without regenerating them. New `ed25519` keys, `allowed_signers`, and host aliases are handled by `ssh-setup`.
 - **Termux SSH backup**: `Termux/ssh-backup.sh` backs up `~/.ssh` plus `~/.config/git/{allowed_signers,accountList}` from Termux native and every proot-distro container as a single passphrase-encrypted GPG archive (`Termux-SSH-Backup.tar.gpg`) in Android shared storage, with a matching restore flow, local safety copies, and automatic cleanup after a successful restore. No key file is used.
-- **Selectable extensions**: a multi-select picker (Space to toggle, Enter to install) for individual languages (Python, Node.js, PHP, Go, Rust, Java), CLI tooling (ripgrep, fd, fzf, jq, tmux, gh, …; installing **eza** offers a Nerd Font for its icons), Markdown previewers (**leaf**, **glow**), the Flutter SDK on Linux/macOS, and AI coding tools (Antigravity, plus OpenCode inside proot-distro) instead of everything at once.
-- **Extension uninstall**: Option 6 lists only tools that are currently installed and removes the selected ones — OS packages through `apt`/`brew`/`pkg`, and upstream-installed tools (uv, Bun, pnpm, Deno, Flutter, OpenCode, Antigravity, leaf, glow) from their `$HOME` directories.
+- **Selectable extensions**: a multi-select picker (Space to toggle, Enter to install) for individual languages (Python, Node.js, PHP, Go, Rust, Java), CLI tooling (ripgrep, fd, fzf, jq, tmux, gh, …; installing **eza** offers a Nerd Font for its icons), Markdown previewers (**leaf**, **glow**), the Flutter SDK on Linux/macOS, and AI coding tools (Antigravity, plus OpenCode inside proot-distro) instead of everything at once. On iSH, the catalog is limited to Alpine `apk` packages (no upstream desktop-binary installers yet).
+- **Extension uninstall**: Option 6 lists only tools that are currently installed and removes the selected ones — OS packages through `apt`/`brew`/`pkg`/`apk`, and upstream-installed tools (uv, Bun, pnpm, Deno, Flutter, OpenCode, Antigravity, leaf, glow) from their `$HOME` directories.
 - **System Cleanup & Storage Inspection**: Tailored storage usage inspection aliases (`hdu`, `pdu`, `sdu`, etc.) and cache cleanup scripts for macOS (`Mac/clean-up.sh`, `Mac/chrclean.sh`) and Termux (`Termux/clean-up.sh`).
 
 ---
@@ -32,6 +32,9 @@ re-runs the installer from there, and removes it afterwards. It attaches the
 controlling terminal, so the interactive menu and the extension picker work
 even though stdin is a pipe. It also drains the remaining script bytes before
 exiting, so curl never ends with `(23) Failure writing output to destination`.
+
+On a fresh **iSH** install (which may only have BusyBox `ash`), save the script
+and run it with `sh` instead; see the [iSH section](#ish-alpine-on-ios).
 
 Pass flags with `bash -s --`:
 
@@ -87,7 +90,7 @@ Running without arguments launches an interactive menu:
 |---|---|---|
 | 1. Shell | `zsh`, `git`, `ca-certificates`; optional QoL tools | `zsh/*.zsh` → `~/.zsh/`, `base.sh` → `~/.zsh/base.zsh`, `ENV/.zshrc` → `~/.zshrc`, syntax-highlighting plugin |
 | 2. Neovim | `neovim` | `.config/nvim/` → `~/.config/nvim/`, editor block in `~/.zshrc`, `git core.editor` |
-| 3. Git & SSH | `openssh-client` (Linux) | `~/.ssh/config`, `~/.ssh/setup.sh`, `~/.config/git/accountList`, `~/.zsh/git-functions.zsh`, generated `~/.zsh/git-custom.zsh` |
+| 3. Git & SSH | `openssh-client` (Linux), `openssh-client-default` (iSH) | `~/.ssh/config`, `~/.ssh/setup.sh`, `~/.config/git/accountList`, `~/.zsh/git-functions.zsh`, generated `~/.zsh/git-custom.zsh` |
 | 4. Proot-distro (Termux) | `proot-distro`, chosen Ubuntu/Debian image | Option 1 applied inside the selected container |
 | 5. Extensions | selected only | none |
 | 6. Uninstall | none (removes selected) | Removes selected extensions: OS packages via the package manager, upstream tools from their `$HOME` directories |
@@ -137,6 +140,8 @@ output needs one. Accepting installs:
 - **Termux** → `Inconsolata Nerd Font` as `~/.termux/font.ttf` (Termux can load
   only one font). An existing `font.ttf` is kept as
   `font.ttf.bak.<timestamp>`.
+- **iSH** → skipped: iSH fonts are chosen in the iOS app settings, not from
+  fontconfig or a terminal font file.
 
 A Nerd Font that is already available (detected through `fc-list` or the font
 directories) is never installed again. Inside proot-distro the font is written
@@ -245,6 +250,64 @@ SSH error messages always print the real `HostName` (`git@github.com`), even
 when the remote uses the `github.com-<Username>` alias. That text does not mean
 the alias was ignored.
 
+### iSH (Alpine on iOS)
+
+Shell-Setup supports the **iSH** terminal app and its Alpine rootfs:
+
+- **App Store iSH** is a 32-bit x86 guest (`i686`) using an i386 Alpine
+  userland.
+- **iSH-ARM64 forks** (for example `OpenMinis/ish-arm64`) use an `aarch64`
+  Alpine userland. The installer detects both through `/proc/ish` / the
+  `-ish` kernel release and records the guest architecture.
+
+A fresh iSH install may have only BusyBox `ash` and `apk`. Download the
+installer to a file and run it with `sh` (the trampoline installs `bash`
+through `apk` before switching to it; using a file avoids losing piped input
+when BusyBox `ash` re-execs into `bash`):
+
+```sh
+apk add curl
+curl -fsSL https://raw.githubusercontent.com/Qiupi3/Shell-Setup/main/install.sh -o /tmp/shell-setup-install.sh
+sh /tmp/shell-setup-install.sh
+```
+
+Or from a clone (install `git` first if needed: `apk add git`):
+
+```sh
+git clone https://github.com/<your-user>/Shell-Setup.git
+cd Shell-Setup
+./install.sh
+```
+
+The iSH environment uses:
+
+- **`apk` package management**: `apk add` for installs, `apk del` for
+  uninstalls, and `apk info -e` for install detection. The installer uses the
+  repositories already configured in `/etc/apk/repositories`; it never
+  rewrites that file and never runs `apk update` or `apk upgrade`
+  automatically. `iSH/base.sh` provides `apkin`, `apkrm`, `apkse`, and `apkls`
+  shortcuts without an automatic update/upgrade alias.
+- **Shell setup**: installs `zsh`, `git`, `ca-certificates`, and optional
+  Alpine QoL packages (`tree`, `which`, `mandoc`, `less`, `curl`, `wget`,
+  `unzip`, `file`, `procps-ng`). It sets the default shell by patching
+  `/etc/passwd` directly (iSH may not provide a usable `chsh`), then use
+  `exec zsh`.
+- **Neovim**: installs Alpine's `neovim` package and the shared config.
+- **Git & SSH**: installs `openssh-client-default`; account, signing,
+  `allowed_signers`, and SSH config flows are the shared ones.
+- **Extensions**: only Alpine package-based extensions are offered on iSH
+  (Python, Ruby, Node.js, PHP 8.3, build tools, bat, eza, HTTPie, zoxide,
+  ripgrep, fd, fzf, jq, tmux, direnv, Git LFS, SQLite, GitHub CLI, FFmpeg,
+  ImageMagick; Go and Rust are offered on `aarch64` builds). PHP installs
+  Alpine's `php83` and adds a `~/.local/bin/php` symlink to `php83`. Upstream
+  binary installers (uv, Bun, pnpm, Deno, leaf, glow, Antigravity, Flutter)
+  and OpenCode are not offered on iSH yet.
+- **Limitations**: Option 4 (proot-distro) is Termux-only. Nerd Font
+  installation is skipped because iSH selects fonts in the app settings, not
+  through fontconfig or `~/.termux`.
+
+See [`iSH/README.md`](iSH/README.md) for the detailed iSH guide.
+
 ### Command-Line Flags
 
 ```bash
@@ -311,7 +374,9 @@ The picker includes an **AI coding tools** group:
 
 Antigravity on Termux installs the `glibc-repo`/`glibc` dependencies first. On
 Linux and macOS the official installer places `agy` in `~/.local/bin` (make
-sure that directory is on your `PATH`).
+sure that directory is on your `PATH`). Neither Antigravity nor OpenCode is
+offered on iSH yet (their upstream installers target desktop 64-bit
+Linux/macOS).
 
 OpenCode is listed only inside the Linux catalog because it is supported only
 when running in a proot-distro container. The installer checks for the
@@ -334,8 +399,9 @@ first-launch bootstrap (which downloads the matching Dart SDK and engine
 artifacts), disables analytics, and adds `~/flutter/bin` to `~/.zsh/paths.zsh`
 so new shells find `flutter` and `dart`.
 
-Native Termux is not supported because the SDK needs the Linux toolchain; use a
-proot-distro container instead (the picker offers Flutter there):
+Native Termux and iSH are not supported because the SDK needs the Linux
+toolchain; use a proot-distro container on Termux instead (the picker offers
+Flutter there):
 
 ```bash
 ./install.sh --ext flutter
@@ -351,7 +417,8 @@ The picker includes a **Markdown** group with two terminal viewers:
 | **glow** (`glow README.md`) | Termux, Linux (including proot-distro), macOS | Termux uses `pkg install glow`; Linux/macOS download the checksum-verified [Charm release archive](https://github.com/charmbracelet/glow/releases) → `~/.local/bin/glow` |
 
 Both are in `~/.local/bin`, which is added to `~/.zsh/paths.zsh`, so `exec zsh`
-(or a new shell) finds them immediately:
+(or a new shell) finds them immediately. They are not offered on iSH yet
+because their upstream installers do not publish iSH-compatible builds:
 
 ```bash
 ./install.sh --ext leaf,glow
@@ -362,8 +429,8 @@ Both are in `~/.local/bin`, which is added to `~/.zsh/paths.zsh`, so `exec zsh`
 Option 6 (`--uninstall`) opens the picker with only currently installed
 extensions, marked `[installed]`. Select what to remove and confirm. OS packages
 are removed with the platform package manager (`apt-get remove`,
-`brew uninstall`, `pkg uninstall`); tools installed by their own upstream
-scripts are removed from their `$HOME` directories:
+`brew uninstall`, `pkg uninstall`, `apk del`); tools installed by their own
+upstream scripts are removed from their `$HOME` directories:
 
 | Tool | Removed |
 |---|---|
@@ -418,6 +485,10 @@ Shell-Setup/
 │   ├── clean-up.sh             # Unified macOS smart cleanup editor & storage analysis
 │   ├── .zshrc                  # Modular macOS .zshrc
 │   └── README.md               # macOS guide
+├── iSH/
+│   ├── base.sh                 # iSH/Alpine apk aliases and BusyBox ls compat
+│   ├── .zshrc                  # Modular iSH .zshrc (history, Alpine completion, modules)
+│   └── README.md               # iSH guide and limitations
 ├── Linux/
 │   ├── base.sh                 # Ubuntu/Debian (and proot-distro) apt aliases
 │   └── .zshrc                  # Modular Linux .zshrc (history, completion, modules)

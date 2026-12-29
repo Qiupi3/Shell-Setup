@@ -1,5 +1,5 @@
 #!/bin/sh
-# Universal trampoline: ensure execution under bash on Termux, macOS, and Linux.
+# Universal trampoline: ensure execution under bash on Termux, macOS, iSH, and Linux.
 #
 # IMPORTANT: proot-distro inherits Termux's environment ($PREFIX, $PATH, etc.)
 # into the Linux container. We must detect this case and strip those vars,
@@ -46,6 +46,14 @@ shell_setup_reexec_bash() {
     exec "$_bash_bin" -s -- "$@"
 }
 
+shell_setup_is_ish() {
+    [ -e /proc/ish ] && return 0
+    case "$(uname -r 2>/dev/null || true)" in
+        *ish*) return 0 ;;
+    esac
+    return 1
+}
+
 # A proot-distro session can inherit Termux's Android bash. It sometimes starts,
 # but its dynamic linker and libraries are the wrong ones for guest tooling, so
 # switch to the container's native bash before doing any work.
@@ -68,6 +76,24 @@ if [ -z "${BASH_VERSION:-}" ] || [ -n "${POSIXLY_CORRECT:-}" ]; then
         shell_setup_reexec_bash /bin/bash "$@"
     elif command -v bash >/dev/null 2>&1; then
         shell_setup_reexec_bash "$(command -v bash)" "$@"
+    elif shell_setup_is_ish; then
+        # Fresh iSH (Alpine) images may only ship BusyBox ash. Install bash
+        # through the existing apk repositories, then re-enter this script.
+        if command -v apk >/dev/null 2>&1; then
+            echo "  » iSH detected but bash is missing; installing bash with apk..." >&2
+            if ! apk add bash; then
+                echo "Error: failed to install bash with apk. Check your iSH network/repositories and retry." >&2
+                exit 1
+            fi
+        fi
+        if [ -x /bin/bash ]; then
+            shell_setup_reexec_bash /bin/bash "$@"
+        elif command -v bash >/dev/null 2>&1; then
+            shell_setup_reexec_bash "$(command -v bash)" "$@"
+        else
+            echo "Error: bash is required to run this script (iSH could not install it with apk)." >&2
+            exit 1
+        fi
     else
         echo "Error: bash is required to run this script." >&2
         exit 1
@@ -76,8 +102,8 @@ fi
 
 # Shell-Setup Universal Installer
 #
-# Auto-detects the environment (Termux, macOS, Debian/Ubuntu Linux, including
-# proot-distro containers) and installs one or more selectable modules:
+# Auto-detects the environment (Termux, macOS, Debian/Ubuntu Linux, iSH/Alpine,
+# including proot-distro containers) and installs one or more selectable modules:
 #
 #   Option 1  Shell environment  — Zsh as default shell, modular aliases,
 #                                  git aliases, zsh-syntax-highlighting, ~/.zshrc
@@ -133,11 +159,12 @@ REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
 ZSH_DIR="$HOME/.zsh"
 ZSHRC="$HOME/.zshrc"
 
-ENV_NAME=""          # termux | mac | linux
-ENV_DIR=""           # $REPO_DIR/Termux | $REPO_DIR/Mac | $REPO_DIR/Linux
-PKG_MANAGER=""       # pkg | brew | apt
+ENV_NAME=""          # termux | mac | linux | ish
+ENV_DIR=""           # $REPO_DIR/Termux | $REPO_DIR/Mac | $REPO_DIR/Linux | $REPO_DIR/iSH
+PKG_MANAGER=""       # pkg | brew | apt | apk
 LINUX_ID=""          # debian | ubuntu | ... (from /etc/os-release)
 LINUX_VERSION=""     # 13 | 24.04 | ...
+ISH_ARCH=""          # i686 (App Store iSH) | aarch64 (iSH-ARM64 fork) | ...
 APT_UPDATED=0        # run apt-get update at most once per installer run
 IS_PROOT_DISTRO=0    # 1 when running inside a proot-distro container
 ASSUME_YES=0         # 1 = auto-accept the "patch existing file" prompts (--yes)
@@ -191,7 +218,7 @@ if [[ ! -d "$REPO_DIR/zsh" || ! -f "$REPO_DIR/install.sh" ]]; then
 
     if [[ -z "$BOOTSTRAP_CURL" ]]; then
         echo "  ✗ curl is required to bootstrap Shell-Setup." >&2
-        echo "  Install it first (e.g. apt-get install -y curl) or clone the repository." >&2
+        echo "  Install it first (e.g. apt-get install -y curl, or apk add curl on iSH) or clone the repository." >&2
         exit 1
     fi
     if [[ -z "$BOOTSTRAP_TAR" ]]; then
@@ -354,6 +381,11 @@ detect_env() {
         ENV_NAME="mac"
         ENV_DIR="$REPO_DIR/Mac"
         PKG_MANAGER="brew"
+    elif [[ -e /proc/ish || "$(uname -r 2>/dev/null || true)" == *ish* ]]; then
+        ENV_NAME="ish"
+        ENV_DIR="$REPO_DIR/iSH"
+        PKG_MANAGER="apk"
+        ISH_ARCH="$(uname -m 2>/dev/null || echo unknown)"
     elif [[ "$(uname -s)" == "Linux" ]]; then
         ENV_NAME="linux"
         ENV_DIR="$REPO_DIR/Linux"
@@ -387,6 +419,8 @@ detect_env() {
 
     if [[ "$ENV_NAME" == "linux" ]]; then
         info "Detected environment: $(bold "$ENV_NAME") — $(bold "$LINUX_ID ${LINUX_VERSION:-}") (Package manager: $(bold "$PKG_MANAGER"))"
+    elif [[ "$ENV_NAME" == "ish" ]]; then
+        info "Detected environment: $(bold ish) — $(bold "Alpine ${ISH_ARCH}") (Package manager: $(bold "$PKG_MANAGER"))"
     else
         info "Detected environment: $(bold "$ENV_NAME") (Package manager: $(bold "$PKG_MANAGER"))"
     fi
@@ -467,20 +501,27 @@ as_root() {
 # Command shipped by a package whose name differs from the executable.
 pkg_command() {
     case "$1" in
-        man-db)          echo "man" ;;
-        openssh-client)  echo "ssh" ;;
+        man-db|mandoc)   echo "man" ;;
+        openssh-client|openssh-client-default|openssh) echo "ssh" ;;
         gnu-which|which) echo "which" ;;
         neovim)          echo "nvim" ;;
         nodejs|node)     echo "node" ;;
         npm)             echo "npm" ;;
         ca-certificates) echo "update-ca-certificates" ;;
-        python3-pip)     echo "pip3" ;;
+        python3-pip|py3-pip) echo "pip3" ;;
+        py3-virtualenv)  echo "virtualenv" ;;
         python)          echo "python3" ;;
-        golang)          echo "go" ;;
-        default-jdk|openjdk-17|openjdk) echo "java" ;;
-        build-essential) echo "cc" ;;
+        golang|go)       echo "go" ;;
+        rust)            echo "rustc" ;;
+        cargo)           echo "cargo" ;;
+        php83)           echo "php83" ;;
+        sqlite)          echo "sqlite3" ;;
+        github-cli)      echo "gh" ;;
+        procps-ng)       echo "ps" ;;
+        default-jdk|openjdk-17|openjdk|openjdk8-jdk) echo "java" ;;
+        build-essential|build-base) echo "cc" ;;
         ripgrep)         echo "rg" ;;
-        fd-find)         echo "fdfind" ;;
+        fd-find|fd)      echo "fd" ;;
         imagemagick)     echo "convert" ;;
         *)               echo "$1" ;;
     esac
@@ -519,6 +560,16 @@ pkg_install() {
             as_root env DEBIAN_FRONTEND=noninteractive "$aptg" install -y \
                 -o Dpkg::Options::="--force-confold" "$pkg"
             ;;
+        apk)
+            # Use the repositories already configured by iSH/Alpine. Do not
+            # rewrite /etc/apk/repositories or run a full upgrade here; iSH
+            # manages its own repository list and upgrades are user-driven.
+            if ! cmd_exists apk; then
+                err "apk not found"
+                return 1
+            fi
+            as_root apk add "$pkg"
+            ;;
     esac
 }
 
@@ -547,6 +598,13 @@ pkg_uninstall() {
                 aptg="/usr/bin/apt-get"
             fi
             as_root env DEBIAN_FRONTEND=noninteractive "$aptg" remove -y "$pkg"
+            ;;
+        apk)
+            if ! cmd_exists apk; then
+                err "apk not found"
+                return 1
+            fi
+            as_root apk del "$pkg"
             ;;
     esac
 }
@@ -972,6 +1030,13 @@ install_zsh() {
                 set_passwd_shell "$current_user" "$zsh_path"
             fi
             ;;
+        ish)
+            # iSH runs as root and may not ship chsh; patch /etc/passwd directly.
+            if [[ -f /etc/shells ]] && ! grep -qF "$zsh_path" /etc/shells 2>/dev/null; then
+                echo "$zsh_path" | as_root tee -a /etc/shells >/dev/null
+            fi
+            set_passwd_shell "$(id -un)" "$zsh_path"
+            ;;
     esac
     info "Default shell configured to zsh."
 }
@@ -984,6 +1049,9 @@ install_zsh() {
 pkg_installed() {
     local pkg="$1"
     if [[ "$PKG_MANAGER" == "apt" ]] && dpkg -s "$pkg" &>/dev/null 2>&1; then
+        return 0
+    fi
+    if [[ "$PKG_MANAGER" == "apk" ]] && apk info -e "$pkg" >/dev/null 2>&1; then
         return 0
     fi
     local cmd
@@ -1007,12 +1075,13 @@ shell_dep_pkgs() {
         linux)  echo "git ca-certificates" ;;
         termux) echo "git" ;;
         mac)    echo "git" ;;
+        ish)    echo "git ca-certificates" ;;
     esac
 }
 
 nvim_dep_pkgs() {
     case "$ENV_NAME" in
-        linux|termux|mac) echo "neovim" ;;
+        linux|termux|mac|ish) echo "neovim" ;;
     esac
 }
 
@@ -1021,6 +1090,7 @@ ssh_dep_pkgs() {
         linux)  echo "openssh-client" ;;
         termux) echo "openssh" ;;
         mac)    echo "" ;;
+        ish)    echo "openssh-client-default" ;;
     esac
 }
 
@@ -1072,6 +1142,19 @@ qol_specs() {
                 "wget|wget|downloading files"
                 "unzip|unzip|.zip extraction"
                 "file|file|file type detection"
+            )
+            ;;
+        ish)
+            QOL_SPECS=(
+                "tree|tree|trd / tra / trview aliases"
+                "which|which|'which' lookups in scripts"
+                "mandoc|man|man pages and 'git help'"
+                "less|less|pagers (git log, man)"
+                "curl|curl|downloading installers"
+                "wget|wget|downloading files"
+                "unzip|unzip|.zip extraction"
+                "file|file|file type detection"
+                "procps-ng|ps|process tools (ps, top)"
             )
             ;;
     esac
@@ -1830,13 +1913,30 @@ install_node() {
         termux) pkg_install nodejs ;;
         mac)    pkg_install node ;;
         linux)  pkg_install nodejs ;;
+        ish)    pkg_install nodejs ;;
     esac
     info "Node.js installation completed: $(node --version 2>/dev/null || echo 'installed')"
 }
 
+# Alpine's php83 package provides /usr/bin/php83 without a `php` command.
+# Expose `php` through ~/.local/bin so both the user and our checks find it.
+ensure_ish_php_cli() {
+    [[ "$ENV_NAME" == "ish" ]] || return 0
+    if ! native_cmd_exists php && native_cmd_exists php83; then
+        mkdir -p "$HOME/.local/bin"
+        ln -sf "$(command -v php83)" "$HOME/.local/bin/php"
+        export PATH="$HOME/.local/bin:$PATH"
+    fi
+}
+
 install_php() {
     header "Installing PHP"
-    pkg_install php
+    if [[ "$ENV_NAME" == "ish" ]]; then
+        pkg_install php83
+        ensure_ish_php_cli
+    else
+        pkg_install php
+    fi
     info "PHP installation completed: $(php --version 2>/dev/null | head -n1 || echo 'installed')"
 }
 
@@ -1879,6 +1979,10 @@ install_antigravity_ext() {
             # The official installer writes to ~/.local/bin but does not add it
             # to PATH. Make it usable for the rest of this run as well.
             export PATH="$HOME/.local/bin:$PATH"
+            ;;
+        ish)
+            err "Antigravity CLI has no supported installer for iSH yet."
+            return 1
             ;;
     esac
 
@@ -1965,6 +2069,28 @@ ext_catalog() {
             EXT_DESCS=("Python + pip" "Fast Python package/dependency manager" "Ruby runtime" "Node.js + npm" "Fast JS runtime/bundler/package manager" "Fast disk-efficient package manager" "Secure JS/TS runtime" "PHP runtime" "Go toolchain" "Rust toolchain" "OpenJDK" "make" "Syntax-highlighted cat" "Modern ls with icons/git (Nerd Font option)" "User-friendly curl/wget alternative" "Learns and jumps to frequent dirs" "Syntax-highlighted git diffs" "Fast recursive grep" "Fast file finder" "Fuzzy finder" "JSON processor" "Terminal multiplexer" "Per-directory environment" "Large file support" "SQLite database" "GitHub CLI" "Audio/video conversion" "Image conversion" "Interactive terminal Markdown previewer" "Render Markdown on the command line")
             EXT_PKGS=("python" "" "ruby" "node" "" "" "" "php" "go" "rust" "openjdk" "make" "bat" "eza" "httpie" "zoxide" "git-delta" "ripgrep" "fd" "fzf" "jq" "tmux" "direnv" "git-lfs" "sqlite" "gh" "ffmpeg" "imagemagick" "" "")
             EXT_GROUPS=("Runtimes" "Runtimes" "Runtimes" "JS Tooling" "JS Tooling" "JS Tooling" "JS Tooling" "Runtimes" "Runtimes" "Runtimes" "Runtimes" "Compilers & build" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "Multimedia" "Multimedia" "Markdown" "Markdown")
+            ;;
+        ish)
+            # iSH runs Alpine's apk packages. Keep the package-based tools;
+            # upstream binary installers (uv, Bun, pnpm, Deno, leaf, glow,
+            # Antigravity, OpenCode, ...) do not publish iSH/32-bit builds yet.
+            EXT_IDS=(python ruby node php build bat eza httpie zoxide rg fd fzf jq tmux direnv gitlfs sqlite gh ffmpeg imagemagick)
+            EXT_NAMES=("Python" "Ruby" "Node.js" "PHP" "Build tools" "bat (cat with syntax)" "eza (ls replacement)" "HTTPie (HTTP client)" "zoxide (smarter cd)" "ripgrep" "fd" "fzf" "jq" "tmux" "direnv" "Git LFS" "SQLite" "GitHub CLI" "FFmpeg" "ImageMagick")
+            EXT_DESCS=("Python 3 + pip + venv" "Ruby runtime" "Node.js + npm" "PHP 8.3 runtime" "gcc, make, headers" "Syntax-highlighted cat" "Modern ls with icons/git" "User-friendly curl/wget alternative" "Learns and jumps to frequent dirs" "Fast recursive grep" "Fast file finder" "Fuzzy finder" "JSON processor" "Terminal multiplexer" "Per-directory environment" "Large file support" "SQLite database" "GitHub CLI" "Audio/video conversion" "Image conversion")
+            EXT_PKGS=("python3 py3-pip py3-virtualenv" "ruby" "nodejs npm" "php83" "build-base" "bat" "eza" "httpie" "zoxide" "ripgrep" "fd" "fzf" "jq" "tmux" "direnv" "git-lfs" "sqlite" "github-cli" "ffmpeg" "imagemagick")
+            EXT_GROUPS=("Runtimes" "Runtimes" "Runtimes" "Runtimes" "Compilers & build" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "CLI & dev tools" "Multimedia" "Multimedia")
+            # App Store iSH's x86_32 emulation is known to be unreliable with
+            # Go and Rust toolchains; offer them on the aarch64 fork only.
+            case "$ISH_ARCH" in
+                aarch64|arm64)
+                    EXT_IDS+=(go rust)
+                    EXT_NAMES+=("Go" "Rust")
+                    EXT_DESCS+=("Go toolchain" "rustc + cargo")
+                    EXT_PKGS+=("go" "rust cargo")
+                    EXT_GROUPS+=("Runtimes" "Runtimes")
+                    ;;
+            esac
+            ;;
     esac
 
     ext_catalog_flutter
@@ -1987,11 +2113,15 @@ ext_catalog_flutter() {
 # Tools installed by their own upstream installer instead of an OS package.
 # They still use empty EXT_PKGS entries so all catalog arrays stay aligned.
 ext_catalog_ai_tools() {
-    EXT_IDS+=(antigravity)
-    EXT_NAMES+=("Antigravity CLI")
-    EXT_DESCS+=("Google Antigravity coding agent")
-    EXT_PKGS+=("")
-    EXT_GROUPS+=("AI coding tools")
+    # Upstream AI tool installers ship desktop Linux/macOS binaries and are not
+    # offered on iSH yet (App Store iSH is 32-bit x86).
+    if [[ "$ENV_NAME" != "ish" ]]; then
+        EXT_IDS+=(antigravity)
+        EXT_NAMES+=("Antigravity CLI")
+        EXT_DESCS+=("Google Antigravity coding agent")
+        EXT_PKGS+=("")
+        EXT_GROUPS+=("AI coding tools")
+    fi
 
     # OpenCode is only supported inside the Linux proot-distro container.
     if [[ "$ENV_NAME" == "linux" ]]; then
@@ -2539,6 +2669,11 @@ nerd_font_installed() {
 install_nerd_font() {
     header "Nerd Font (icons)"
 
+    if [[ "$ENV_NAME" == "ish" ]]; then
+        warn "Nerd Font installation is not supported on iSH; choose a Nerd Font in the iSH app settings."
+        return 0
+    fi
+
     if nerd_font_installed; then
         info "A Nerd Font is already installed."
         return 0
@@ -2666,6 +2801,13 @@ install_nerd_font() {
 # Offer the font when eza is installed. A Nerd Font is a soft dependency: eza
 # works without it, but --icons renders boxes for every file type.
 maybe_install_nerd_font() {
+    # iSH renders text with a font chosen in the iOS app settings; there is no
+    # fontconfig/terminal font directory the installer can populate.
+    if [[ "$ENV_NAME" == "ish" ]]; then
+        info "Skipping Nerd Font setup on iSH (fonts are selected in the iSH app settings)."
+        return 0
+    fi
+
     if nerd_font_installed; then
         info "Nerd Font detected — eza icons will render."
         return 0
@@ -2715,6 +2857,9 @@ configure_extension_post() {
                 git config --global merge.conflictstyle diff3 2>/dev/null || true
                 git config --global diff.colorMoved default 2>/dev/null || true
             fi
+            ;;
+        php)
+            ensure_ish_php_cli
             ;;
         zoxide)
             if native_cmd_exists zoxide; then
@@ -2869,6 +3014,10 @@ uninstall_ext_id() {
         info "Removing package: $(bold "$pkg")"
         pkg_uninstall "$pkg" || failed=1
     done
+    if [[ "$failed" -eq 0 && "$ENV_NAME" == "ish" && "$id" == "php" && -L "$HOME/.local/bin/php" ]] \
+        && [[ "$(readlink "$HOME/.local/bin/php" 2>/dev/null || true)" == *php83* ]]; then
+        rm -f "$HOME/.local/bin/php"
+    fi
     return "$failed"
 }
 
@@ -3319,6 +3468,8 @@ proot_distro_setup() {
     if [[ "$ENV_NAME" != "termux" ]]; then
         if [[ "$IS_PROOT_DISTRO" -eq 1 ]]; then
             warn "You are already inside a proot-distro container."
+        elif [[ "$ENV_NAME" == "ish" ]]; then
+            warn "Proot-distro is not available on iSH; it is only supported in Termux on Android."
         else
             warn "This option is only available in Termux on Android."
         fi
@@ -3449,7 +3600,11 @@ interactive_menu() {
         echo "    1) Shell environment   — Zsh, aliases, plugins, ~/.zshrc"
         echo "    2) Neovim editor       — config, EDITOR/VISUAL, git core.editor"
         echo "    3) Git accounts & SSH  — accounts, SSH keys, clone wrappers"
-        echo "    4) Proot-distro        — Termux only: install Ubuntu/Debian + Option 1"
+        if [[ "$ENV_NAME" == "ish" ]]; then
+            echo "    4) Proot-distro        — unavailable on iSH (Termux only)"
+        else
+            echo "    4) Proot-distro        — Termux only: install Ubuntu/Debian + Option 1"
+        fi
         echo "    5) Extensions          — multi-select languages and CLI tools"
         echo "    6) Uninstall           — remove installed extensions"
         echo "    7) Everything          — run 1 → 2 → 3 → 5"
@@ -3572,6 +3727,11 @@ Supported environments:
   • Termux (Android)
   • macOS (Homebrew)
   • Linux — Debian / Ubuntu (apt), including proot-distro containers
+  • iSH — Alpine on iOS (apk; x86_32 App Store build or aarch64 fork)
+
+On iSH, Option 4 (proot-distro) is unavailable, Nerd Fonts are managed by the
+iSH app, and extensions are limited to Alpine apk packages. On a fresh iSH
+(ash only), save this script and run it with sh; it installs bash via apk.
 EOF
 }
 

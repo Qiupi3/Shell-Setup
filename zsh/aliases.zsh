@@ -19,10 +19,14 @@ alias lc='ls -1 | wc -l' # count number of file
 alias lca='ls -a1 | wc -l' # count number of file (including hidden)
 
 # Colorized 'ls' (plain 'ls' stays uncolored)
-if ls --version >/dev/null 2>&1; then
+if ls --version 2>/dev/null | grep -q 'GNU coreutils'; then
     alias lsg='ls --color=auto' # GNU coreutils (Linux, Termux)
-else
+elif ls -G /dev/null >/dev/null 2>&1; then
     alias lsg='ls -G' # BSD/macOS
+elif ls --color=auto /dev/null >/dev/null 2>&1; then
+    alias lsg='ls --color=auto' # BusyBox/Alpine (iSH)
+else
+    alias lsg='ls'
 fi
 
 # eza shortcuts (classic ls/ll/la/tr* aliases remain untouched)

@@ -1,10 +1,29 @@
 #!/bin/sh
-# Universal trampoline: ensure execution under bash on Termux, macOS, and Linux
+# Universal trampoline: ensure execution under bash on Termux, macOS, iSH, and Linux
+shell_setup_is_ish() {
+    [ -e /proc/ish ] && return 0
+    case "$(uname -r 2>/dev/null || true)" in
+        *ish*) return 0 ;;
+    esac
+    return 1
+}
 if [ -z "$BASH_VERSION" ]; then
     if [ -n "$PREFIX" ] && [ -x "$PREFIX/bin/bash" ]; then
         exec "$PREFIX/bin/bash" "$0" "$@"
     elif command -v bash >/dev/null 2>&1; then
         exec bash "$0" "$@"
+    elif shell_setup_is_ish; then
+        if command -v apk >/dev/null 2>&1; then
+            echo "  » iSH detected but bash is missing; installing bash with apk..." >&2
+            apk add bash || { echo "Error: failed to install bash with apk." >&2; exit 1; }
+        fi
+        if [ -x /bin/bash ]; then
+            exec /bin/bash "$0" "$@"
+        elif command -v bash >/dev/null 2>&1; then
+            exec bash "$0" "$@"
+        fi
+        echo "Error: bash is required to run this script." >&2
+        exit 1
     else
         echo "Error: bash is required to run this script." >&2
         exit 1

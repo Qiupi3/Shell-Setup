@@ -86,10 +86,14 @@ continuing. It uses the repositories already configured in
   official OpenCode v2 `linux-arm64-musl` installer and writes the binary to
   `~/.opencode/bin/opencode`; no Node install is needed. The installer passes
   `--no-modify-path` because `~/.zsh/paths.zsh` already adds
-  `~/.opencode/bin`, and it installs `curl`/`tar` via `apk` if they are
-  missing. It is **not available on App Store iSH (i686)**, which cannot run
-  the official binary. On-device behavior is unverified: the binary is large
-  (about 265 MB unpacked) and may be slow or fail under iSH's interpreter. If
+  `~/.opencode/bin`, and it installs `curl`, `tar`, and Alpine's `libstdc++`
+  runtime via `apk` if they are missing. The binary dynamically links against
+  `libstdc++.so.6`; if you see errors like
+  `Error loading shared library libstdc++.so.6`, install the runtime with
+  `apk add libstdc++` (or rerun `./install.sh --ext opencode`). It is **not
+  available on App Store iSH (i686)**, which cannot run the official binary.
+  On-device behavior is unverified: the binary is large (about 265 MB
+  unpacked) and may be slow or fail under iSH's interpreter. If
   `opencode --version` does not work, treat the extension as non-working and
   remove it with Option 6.
 - **Go/Rust**: omitted from the App Store `i686` extension catalog because

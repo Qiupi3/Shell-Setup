@@ -395,9 +395,9 @@ curl -fsSL https://raw.githubusercontent.com/Qiupi3/Shell-Setup/main/install.sh 
 On the ARM64 iSH fork, OpenCode is experimental and unverified on-device. The
 installer uses the official ARM64 musl build (no Node install is needed) and
 passes `--no-modify-path` because `~/.zsh/paths.zsh` already manages
-`~/.opencode/bin`. It installs `curl`/`tar` via `apk` if they are missing. See
-[`iSH/README.md`](iSH/README.md) for obtaining the fork and current
-limitations.
+`~/.opencode/bin`. It installs `curl`, `tar`, and Alpine's `libstdc++` runtime
+via `apk` if they are missing. See [`iSH/README.md`](iSH/README.md) for
+obtaining the fork and current limitations.
 
 The OpenCode installer writes `~/.opencode/bin`; the path is added to
 `~/.zsh/paths.zsh`, so it is available after `exec zsh` (or a new zsh session).

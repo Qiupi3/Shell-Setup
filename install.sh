@@ -2024,6 +2024,13 @@ install_opencode_ext() {
 
     if is_ish_arm64; then
         warn "OpenCode on iSH is experimental and unverified on-device."
+        # The ARM64 musl binary still dynamically links against libstdc++.
+        # Install the runtime before checking for an existing binary so a
+        # previous broken install is repaired on rerun.
+        if ! pkg_installed libstdc++; then
+            info "Installing libstdc++ runtime (required by OpenCode)..."
+            pkg_install libstdc++ || { err "Failed to install libstdc++."; return 1; }
+        fi
         if ! cmd_exists curl; then
             info "Installing curl (required by the OpenCode installer)..."
             pkg_install curl || { err "Failed to install curl."; return 1; }

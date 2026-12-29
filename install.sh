@@ -2047,7 +2047,7 @@ install_opencode_ext() {
     if is_ish_arm64; then
         # ~/.zsh/paths.zsh already adds ~/.opencode/bin; don't let the
         # upstream installer append a duplicate PATH block to ~/.zshrc.
-        if ! http_get_pipe https://opencode.ai/v2/install bash --no-modify-path; then
+        if ! http_get_pipe https://opencode.ai/v2/install bash -s -- --no-modify-path; then
             err "OpenCode installation failed."
             return 1
         fi

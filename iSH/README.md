@@ -7,11 +7,17 @@ aliases used by the universal installer.
 
 - **App Store iSH** — emulates 32-bit x86 (`uname -m` reports `i686`) and uses
   an i386 Alpine userland. Native 64-bit binaries cannot run here.
-- **iSH-ARM64 fork** (for example `OpenMinis/ish-arm64`) — runs an `aarch64`
-  Alpine userland. It uses the same installer detection and `apk` flow.
+- **iSH-ARM64 fork** (for example [`OpenMinis/ish-arm64`](https://github.com/OpenMinis/ish-arm64))
+  — runs an `aarch64` Alpine userland. It uses the same installer detection
+  and `apk` flow. The standalone fork app is distributed outside the App Store
+  via [TestFlight](https://testflight.apple.com/join/ZtGfhNkH), a release IPA
+  that must be re-signed for your device, or a custom Xcode build (scheme
+  `iSH-ARM64`). It installs alongside App Store iSH as a separate app.
 
 The installer distinguishes iSH from generic Linux by `/proc/ish` and/or an
-`-ish` kernel release (`4.20.69-ish` on upstream iSH).
+`-ish` kernel release (`4.20.69-ish` on upstream iSH). Run `uname -m` inside
+iSH to confirm which architecture you are in: `i686` is App Store iSH,
+`aarch64` is the ARM64 fork.
 
 ## Quick start
 
@@ -55,13 +61,14 @@ continuing. It uses the repositories already configured in
   same account, key, signing, `allowed_signers`, and SSH host setup as other
   environments.
 - **Option 4 — Proot-distro**: unavailable on iSH (Termux only).
-- **Option 5 — Extensions**: offers Alpine `apk` package-based tools only.
+- **Option 5 — Extensions**: offers Alpine `apk` package-based tools.
   Package names are mapped for Alpine (`ripgrep`, `fd`, `github-cli`,
   `php83`, `py3-pip`, `build-base`, …). Because Alpine's `php83` package only
   provides `/usr/bin/php83`, the installer creates a `~/.local/bin/php`
-  symlink to it. Upstream binary installers whose releases only target
-  desktop Linux/macOS (uv, Bun, pnpm, Deno, leaf, glow, Antigravity,
-  OpenCode) are intentionally not offered on iSH yet.
+  symlink to it. On `aarch64` builds, **OpenCode** is also offered as an
+  experimental extension; it is installed with the official ARM64 musl
+  installer rather than `apk`. Other upstream binary installers (uv, Bun,
+  pnpm, Deno, leaf, glow, Antigravity) are intentionally not offered on iSH.
 - **Option 6 — Uninstall**: removes selected extension packages with
   `apk del` and leaves configuration/caches in place.
 
@@ -74,9 +81,17 @@ continuing. It uses the repositories already configured in
 - **Nerd Fonts**: iSH renders with a font chosen in the iSH app settings, not
   through fontconfig or `~/.termux`. The installer skips Nerd Font setup; pick
   a Nerd Font in the iSH app if you want eza icons.
-- **OpenCode**: not available through this installer yet. App Store iSH is
-  32-bit x86 and cannot run the official 64-bit OpenCode/Bun binaries. Support
-  for the aarch64 iSH fork is planned separately.
+- **OpenCode (experimental, ARM64 fork only)**: available on `aarch64` iSH
+  through the extension picker or `./install.sh --ext opencode`. It uses the
+  official OpenCode v2 `linux-arm64-musl` installer and writes the binary to
+  `~/.opencode/bin/opencode`; no Node install is needed. The installer passes
+  `--no-modify-path` because `~/.zsh/paths.zsh` already adds
+  `~/.opencode/bin`, and it installs `curl`/`tar` via `apk` if they are
+  missing. It is **not available on App Store iSH (i686)**, which cannot run
+  the official binary. On-device behavior is unverified: the binary is large
+  (about 265 MB unpacked) and may be slow or fail under iSH's interpreter. If
+  `opencode --version` does not work, treat the extension as non-working and
+  remove it with Option 6.
 - **Go/Rust**: omitted from the App Store `i686` extension catalog because
   x86_32 emulation is known to be unreliable for those toolchains; they are
   offered on `aarch64` builds.

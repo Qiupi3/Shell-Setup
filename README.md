@@ -13,7 +13,7 @@ A modular, cross-platform Zsh and development environment configuration for **Te
 - **Git accounts without leaking data**: `customizeGit.sh` writes accounts and generated wrappers only under `$HOME`. The repository ships no usernames, emails, or private wrappers.
 - **SSH key audit**: existing keys in `~/.ssh` are inspected and can be mapped to a Git account or to commit signing without regenerating them. New `ed25519` keys, `allowed_signers`, and host aliases are handled by `ssh-setup`.
 - **Termux SSH backup**: `Termux/ssh-backup.sh` backs up `~/.ssh` plus `~/.config/git/{allowed_signers,accountList}` from Termux native and every proot-distro container as a single passphrase-encrypted GPG archive (`Termux-SSH-Backup.tar.gpg`) in Android shared storage, with a matching restore flow, local safety copies, and automatic cleanup after a successful restore. No key file is used.
-- **Selectable extensions**: a multi-select picker (Space to toggle, Enter to install) for individual languages (Python, Node.js, PHP, Go, Rust, Java), CLI tooling (ripgrep, fd, fzf, jq, tmux, gh, …; installing **eza** offers a Nerd Font for its icons), Markdown previewers (**leaf**, **glow**), the Flutter SDK on Linux/macOS, and AI coding tools (Antigravity, plus OpenCode inside proot-distro) instead of everything at once. On iSH, the catalog is limited to Alpine `apk` packages (no upstream desktop-binary installers yet).
+- **Selectable extensions**: a multi-select picker (Space to toggle, Enter to install) for individual languages (Python, Node.js, PHP, Go, Rust, Java), CLI tooling (ripgrep, fd, fzf, jq, tmux, gh, …; installing **eza** offers a Nerd Font for its icons), Markdown previewers (**leaf**, **glow**), the Flutter SDK on Linux/macOS, and AI coding tools (Antigravity, plus OpenCode inside proot-distro and experimentally on the ARM64 iSH fork) instead of everything at once. On iSH, the catalog is limited to Alpine `apk` packages, plus experimental OpenCode on the ARM64 fork.
 - **Extension uninstall**: Option 6 lists only tools that are currently installed and removes the selected ones — OS packages through `apt`/`brew`/`pkg`/`apk`, and upstream-installed tools (uv, Bun, pnpm, Deno, Flutter, OpenCode, Antigravity, leaf, glow) from their `$HOME` directories.
 - **System Cleanup & Storage Inspection**: Tailored storage usage inspection aliases (`hdu`, `pdu`, `sdu`, etc.) and cache cleanup scripts for macOS (`Mac/clean-up.sh`, `Mac/chrclean.sh`) and Termux (`Termux/clean-up.sh`).
 
@@ -258,7 +258,11 @@ Shell-Setup supports the **iSH** terminal app and its Alpine rootfs:
   userland.
 - **iSH-ARM64 forks** (for example `OpenMinis/ish-arm64`) use an `aarch64`
   Alpine userland. The installer detects both through `/proc/ish` / the
-  `-ish` kernel release and records the guest architecture.
+  `-ish` kernel release and records the guest architecture. The ARM64 fork is
+  distributed outside the App Store (TestFlight, re-signed IPA, or a custom
+  Xcode build) and installs alongside App Store iSH; see
+  [`iSH/README.md`](iSH/README.md). Run `uname -m` inside it to confirm
+  `aarch64`.
 
 A fresh iSH install may have only BusyBox `ash` and `apk`. Download the
 installer to a file and run it with `sh` (the trampoline installs `bash`
@@ -295,13 +299,15 @@ The iSH environment uses:
 - **Neovim**: installs Alpine's `neovim` package and the shared config.
 - **Git & SSH**: installs `openssh-client-default`; account, signing,
   `allowed_signers`, and SSH config flows are the shared ones.
-- **Extensions**: only Alpine package-based extensions are offered on iSH
+- **Extensions**: Alpine package-based extensions are offered on iSH
   (Python, Ruby, Node.js, PHP 8.3, build tools, bat, eza, HTTPie, zoxide,
   ripgrep, fd, fzf, jq, tmux, direnv, Git LFS, SQLite, GitHub CLI, FFmpeg,
   ImageMagick; Go and Rust are offered on `aarch64` builds). PHP installs
-  Alpine's `php83` and adds a `~/.local/bin/php` symlink to `php83`. Upstream
-  binary installers (uv, Bun, pnpm, Deno, leaf, glow, Antigravity, Flutter)
-  and OpenCode are not offered on iSH yet.
+  Alpine's `php83` and adds a `~/.local/bin/php` symlink to `php83`.
+  **OpenCode** is offered as an experimental extension on `aarch64` iSH forks
+  only; it uses the official ARM64 musl installer and is unsupported on App
+  Store iSH (i686). Other upstream binary installers (uv, Bun, pnpm, Deno,
+  leaf, glow, Antigravity, Flutter) are not offered on iSH.
 - **Limitations**: Option 4 (proot-distro) is Termux-only. Nerd Font
   installation is skipped because iSH selects fonts in the app settings, not
   through fontconfig or `~/.termux`.
@@ -320,7 +326,7 @@ See [`iSH/README.md`](iSH/README.md) for the detailed iSH guide.
 ./install.sh --ext              # Option 5 (interactive picker)
 ./install.sh --ext python,node,ripgrep   # Option 5 (non-interactive)
 ./install.sh --ext antigravity  # Antigravity CLI (agy)
-./install.sh --ext opencode     # OpenCode (proot-distro only)
+./install.sh --ext opencode     # OpenCode (proot-distro; experimental on ARM64 iSH)
 ./install.sh --ext flutter      # Flutter SDK (Linux/macOS)
 ./install.sh --ext leaf,glow    # Markdown previewers
 ./install.sh --uninstall        # Option 6 (interactive uninstall picker)
@@ -370,23 +376,28 @@ The picker includes an **AI coding tools** group:
 | Tool | Availability | Installer |
 |---|---|---|
 | **Antigravity CLI** (`agy`) | Termux, Linux (including proot-distro), macOS | Termux uses [wallentx/antigravity-cli-termux](https://github.com/wallentx/antigravity-cli-termux); Linux/macOS use the official `https://antigravity.google/cli/install.sh` |
-| **OpenCode** (`opencode`) | **Linux proot-distro only** | Official v2 installer: `https://opencode.ai/v2/install` |
+| **OpenCode** (`opencode`) | **Linux proot-distro; experimental on ARM64 iSH** | Official v2 installer: `https://opencode.ai/v2/install` |
 
 Antigravity on Termux installs the `glibc-repo`/`glibc` dependencies first. On
 Linux and macOS the official installer places `agy` in `~/.local/bin` (make
-sure that directory is on your `PATH`). Neither Antigravity nor OpenCode is
-offered on iSH yet (their upstream installers target desktop 64-bit
-Linux/macOS).
+sure that directory is on your `PATH`). Antigravity is not offered on iSH.
+OpenCode is not offered on App Store iSH (i686); it is available experimentally
+on the `aarch64` iSH fork only. The installer checks the environment and stops
+with an error where OpenCode is unsupported.
 
-OpenCode is listed only inside the Linux catalog because it is supported only
-when running in a proot-distro container. The installer checks for the
-proot-distro environment and stops with an error anywhere else; from Termux,
-log in to the container first:
+In proot-distro, log in to the container first:
 
 ```bash
 proot-distro login ubuntu      # or: proot-distro login debian
 curl -fsSL https://raw.githubusercontent.com/Qiupi3/Shell-Setup/main/install.sh | bash -s -- --ext opencode
 ```
+
+On the ARM64 iSH fork, OpenCode is experimental and unverified on-device. The
+installer uses the official ARM64 musl build (no Node install is needed) and
+passes `--no-modify-path` because `~/.zsh/paths.zsh` already manages
+`~/.opencode/bin`. It installs `curl`/`tar` via `apk` if they are missing. See
+[`iSH/README.md`](iSH/README.md) for obtaining the fork and current
+limitations.
 
 The OpenCode installer writes `~/.opencode/bin`; the path is added to
 `~/.zsh/paths.zsh`, so it is available after `exec zsh` (or a new zsh session).

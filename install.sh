@@ -1994,13 +1994,44 @@ install_antigravity_ext() {
     fi
 }
 
+# OpenCode is supported in proot-distro and experimentally on the ARM64
+# iSH fork. App Store iSH is 32-bit x86 and cannot run the official binaries.
+is_ish_arm64() {
+    [[ "$ENV_NAME" == "ish" ]] || return 1
+    case "$ISH_ARCH" in
+        aarch64|arm64) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+opencode_supported() {
+    [[ "${IS_PROOT_DISTRO:-0}" -eq 1 ]] || is_ish_arm64
+}
+
 install_opencode_ext() {
     header "Installing OpenCode"
 
-    if [[ "$IS_PROOT_DISTRO" -ne 1 ]]; then
-        err "OpenCode is only supported inside a proot-distro container."
-        err "On Android, log in first: $(bold "proot-distro login <distro>")"
+    if ! opencode_supported; then
+        if [[ "$ENV_NAME" == "ish" ]]; then
+            err "OpenCode on iSH is experimental and requires the ARM64 iSH fork (aarch64)."
+            err "App Store iSH is 32-bit x86 and cannot run the official OpenCode binary."
+        else
+            err "OpenCode is only supported inside a proot-distro container."
+            err "On Android, log in first: $(bold "proot-distro login <distro>")"
+        fi
         return 1
+    fi
+
+    if is_ish_arm64; then
+        warn "OpenCode on iSH is experimental and unverified on-device."
+        if ! cmd_exists curl; then
+            info "Installing curl (required by the OpenCode installer)..."
+            pkg_install curl || { err "Failed to install curl."; return 1; }
+        fi
+        if ! cmd_exists tar; then
+            info "Installing tar (required by the OpenCode installer)..."
+            pkg_install tar || { err "Failed to install tar."; return 1; }
+        fi
     fi
 
     export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$PATH"
@@ -2013,9 +2044,18 @@ install_opencode_ext() {
     fi
 
     info "Installing OpenCode v2 from the official installer..."
-    if ! http_get_pipe https://opencode.ai/v2/install bash; then
-        err "OpenCode installation failed."
-        return 1
+    if is_ish_arm64; then
+        # ~/.zsh/paths.zsh already adds ~/.opencode/bin; don't let the
+        # upstream installer append a duplicate PATH block to ~/.zshrc.
+        if ! http_get_pipe https://opencode.ai/v2/install bash --no-modify-path; then
+            err "OpenCode installation failed."
+            return 1
+        fi
+    else
+        if ! http_get_pipe https://opencode.ai/v2/install bash; then
+            err "OpenCode installation failed."
+            return 1
+        fi
     fi
 
     export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$PATH"
@@ -2024,6 +2064,10 @@ install_opencode_ext() {
     else
         warn "OpenCode was installed to ~/.opencode/bin but is not on PATH yet."
         warn "Run $(bold "exec zsh") (or restart your shell) to pick up the updated PATH."
+        if is_ish_arm64; then
+            err "OpenCode did not install correctly on iSH."
+            return 1
+        fi
     fi
     configure_extension_post opencode
 }
@@ -2072,8 +2116,9 @@ ext_catalog() {
             ;;
         ish)
             # iSH runs Alpine's apk packages. Keep the package-based tools;
-            # upstream binary installers (uv, Bun, pnpm, Deno, leaf, glow,
-            # Antigravity, OpenCode, ...) do not publish iSH/32-bit builds yet.
+            # most upstream binary installers (uv, Bun, pnpm, Deno, leaf, glow,
+            # Antigravity, ...) do not support iSH. OpenCode is added separately
+            # for the experimental ARM64 fork in ext_catalog_ai_tools.
             EXT_IDS=(python ruby node php build bat eza httpie zoxide rg fd fzf jq tmux direnv gitlfs sqlite gh ffmpeg imagemagick)
             EXT_NAMES=("Python" "Ruby" "Node.js" "PHP" "Build tools" "bat (cat with syntax)" "eza (ls replacement)" "HTTPie (HTTP client)" "zoxide (smarter cd)" "ripgrep" "fd" "fzf" "jq" "tmux" "direnv" "Git LFS" "SQLite" "GitHub CLI" "FFmpeg" "ImageMagick")
             EXT_DESCS=("Python 3 + pip + venv" "Ruby runtime" "Node.js + npm" "PHP 8.3 runtime" "gcc, make, headers" "Syntax-highlighted cat" "Modern ls with icons/git" "User-friendly curl/wget alternative" "Learns and jumps to frequent dirs" "Fast recursive grep" "Fast file finder" "Fuzzy finder" "JSON processor" "Terminal multiplexer" "Per-directory environment" "Large file support" "SQLite database" "GitHub CLI" "Audio/video conversion" "Image conversion")
@@ -2113,8 +2158,8 @@ ext_catalog_flutter() {
 # Tools installed by their own upstream installer instead of an OS package.
 # They still use empty EXT_PKGS entries so all catalog arrays stay aligned.
 ext_catalog_ai_tools() {
-    # Upstream AI tool installers ship desktop Linux/macOS binaries and are not
-    # offered on iSH yet (App Store iSH is 32-bit x86).
+    # Antigravity's upstream installer does not support iSH (and App Store iSH
+    # is 32-bit x86).
     if [[ "$ENV_NAME" != "ish" ]]; then
         EXT_IDS+=(antigravity)
         EXT_NAMES+=("Antigravity CLI")
@@ -2123,11 +2168,18 @@ ext_catalog_ai_tools() {
         EXT_GROUPS+=("AI coding tools")
     fi
 
-    # OpenCode is only supported inside the Linux proot-distro container.
+    # OpenCode works in proot-distro and experimentally on the aarch64 iSH
+    # fork. App Store iSH is 32-bit x86 and cannot run the official binary.
     if [[ "$ENV_NAME" == "linux" ]]; then
         EXT_IDS+=(opencode)
         EXT_NAMES+=("OpenCode")
         EXT_DESCS+=("AI coding agent (proot-distro only)")
+        EXT_PKGS+=("")
+        EXT_GROUPS+=("AI coding tools")
+    elif is_ish_arm64; then
+        EXT_IDS+=(opencode)
+        EXT_NAMES+=("OpenCode (experimental)")
+        EXT_DESCS+=("AI coding agent (experimental, ARM64 iSH only)")
         EXT_PKGS+=("")
         EXT_GROUPS+=("AI coding tools")
     fi
@@ -2544,9 +2596,9 @@ ext_index() {
 
 ext_installed() {
     local idx="$1" pkg cmd
-    # OpenCode is unsupported outside proot-distro, even if a binary happens
-    # to exist on PATH; don't advertise it as an available extension there.
-    if [[ "${EXT_IDS[$idx]}" == "opencode" && "$IS_PROOT_DISTRO" -ne 1 ]]; then
+    # OpenCode is unsupported outside proot-distro and the ARM64 iSH fork,
+    # even if a binary happens to exist on PATH; don't advertise it there.
+    if [[ "${EXT_IDS[$idx]}" == "opencode" ]] && ! opencode_supported; then
         return 1
     fi
     # Flutter installs into ~/flutter/bin, which may not be on PATH yet.
@@ -2899,6 +2951,9 @@ configure_extension_post() {
             if native_cmd_exists opencode || [ -x "$HOME/.opencode/bin/opencode" ]; then
                 export PATH="$HOME/.opencode/bin:$PATH"
                 info "OpenCode installed and PATH updated for this session."
+                if is_ish_arm64; then
+                    info "OpenCode on iSH is experimental; see iSH/README.md for limitations."
+                fi
             fi
             ;;
         antigravity)
@@ -3685,7 +3740,8 @@ Modules:
                   (e.g. --ext python,node,antigravity)
                   Mobile: flutter (Linux/macOS)
                   Markdown: leaf, glow
-                  AI tools: antigravity (agy), opencode (proot-distro only)
+                  AI tools: antigravity (agy), opencode (proot-distro;
+                  experimental on the ARM64 iSH fork)
   --uninstall     Option 6 — pick installed extensions to remove
   --all           Options 1 + 2 + 3
   --everything    Options 1 + 2 + 3 + 5
@@ -3730,8 +3786,9 @@ Supported environments:
   • iSH — Alpine on iOS (apk; x86_32 App Store build or aarch64 fork)
 
 On iSH, Option 4 (proot-distro) is unavailable, Nerd Fonts are managed by the
-iSH app, and extensions are limited to Alpine apk packages. On a fresh iSH
-(ash only), save this script and run it with sh; it installs bash via apk.
+iSH app, and extensions are limited to Alpine apk packages, plus experimental
+OpenCode on the aarch64 iSH fork. On a fresh iSH (ash only), save this script
+and run it with sh; it installs bash via apk.
 EOF
 }
 

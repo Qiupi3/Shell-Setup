@@ -392,11 +392,13 @@ proot-distro login ubuntu      # or: proot-distro login debian
 curl -fsSL https://raw.githubusercontent.com/Qiupi3/Shell-Setup/main/install.sh | bash -s -- --ext opencode
 ```
 
-On the ARM64 iSH fork, OpenCode is experimental and unverified on-device. The
-installer uses the official ARM64 musl build (no Node install is needed) and
-passes `--no-modify-path` because `~/.zsh/paths.zsh` already manages
+On the ARM64 iSH fork, OpenCode is experimental. The installer uses the
+official ARM64 musl build (no Node install is needed) and passes
+`--no-modify-path` because `~/.zsh/paths.zsh` already manages
 `~/.opencode/bin`. It installs `curl`, `tar`, and Alpine's `libstdc++` runtime
-via `apk` if they are missing. See [`iSH/README.md`](iSH/README.md) for
+via `apk` if they are missing. On-device it can run, but it is large and may
+exhaust memory or leave iSH unstable/segfaulting after exit; save work and
+restart the iSH app if needed. See [`iSH/README.md`](iSH/README.md) for
 obtaining the fork and current limitations.
 
 The OpenCode installer writes `~/.opencode/bin`; the path is added to

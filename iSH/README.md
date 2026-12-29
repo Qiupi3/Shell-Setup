@@ -92,8 +92,10 @@ continuing. It uses the repositories already configured in
   `Error loading shared library libstdc++.so.6`, install the runtime with
   `apk add libstdc++` (or rerun `./install.sh --ext opencode`). It is **not
   available on App Store iSH (i686)**, which cannot run the official binary.
-  On-device behavior is unverified: the binary is large (about 265 MB
-  unpacked) and may be slow or fail under iSH's interpreter. If
+  On-device testing on ARM64 iSH shows that it can run, but the binary is
+  large (about 265 MB unpacked) and may be slow, exhaust available memory, or
+  leave iSH unstable and segfault after exiting. Save your work before running
+  OpenCode and restart the iSH app if the shell becomes unstable. If
   `opencode --version` does not work, treat the extension as non-working and
   remove it with Option 6.
 - **Go/Rust**: omitted from the App Store `i686` extension catalog because

@@ -2023,7 +2023,7 @@ install_opencode_ext() {
     fi
 
     if is_ish_arm64; then
-        warn "OpenCode on iSH is experimental and unverified on-device."
+        warn "OpenCode on iSH is experimental; its large binary can exhaust memory or leave iSH unstable/segfaulting after exit."
         # The ARM64 musl binary still dynamically links against libstdc++.
         # Install the runtime before checking for an existing binary so a
         # previous broken install is repaired on rerun.
@@ -2959,7 +2959,7 @@ configure_extension_post() {
                 export PATH="$HOME/.opencode/bin:$PATH"
                 info "OpenCode installed and PATH updated for this session."
                 if is_ish_arm64; then
-                    info "OpenCode on iSH is experimental; see iSH/README.md for limitations."
+                    info "OpenCode on iSH is experimental and can run out of memory or crash iSH on exit; see iSH/README.md."
                 fi
             fi
             ;;
